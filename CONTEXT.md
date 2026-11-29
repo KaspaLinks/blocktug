@@ -12,10 +12,10 @@ Entscheidungen stehen als ADRs in `docs/adr/`.
 
 ## Spielregeln
 
-- Eine **Runde** dauert **30 Sekunden**. Damit beide Spieler dieselbe Uhr haben, wird sie über die Chain gemessen: Eine Runde beginnt bei einem bestimmten DAA-Score und umfasst die nächsten 300 DAA-Scores (10 BPS × 30 s). Es zählen nur Züge, deren Block in diesem Fenster liegt.
+- Eine **Runde** dauert **30 Sekunden**. Damit beide Spieler dieselbe Uhr haben, wird sie über die Chain gemessen: Eine Runde beginnt bei einem bestimmten DAA-Score und umfasst die nächsten 300 DAA-Scores (10 BPS × 30 s). Danach folgen 20 DAA-Scores **Nachlauf** (etwa 2 s), in denen noch unterwegs befindliche Züge ankommen (ADR 0012).
 - **Sprint:** Gewertet wird die Zahl der bestätigten Züge in der Runde.
 - **Duell:** Wer am Ende der Runde mehr bestätigte Züge hat, gewinnt. Das Seil zeigt live die Differenz. Bei Gleichstand endet das Duell unentschieden.
-- **Zug-Limit:** Pro Spieler zählt höchstens ein Zug pro DAA-Score, also maximal 10 pro Sekunde und 300 pro Runde (ADR 0006).
+- **Zug-Limit:** Jeder bestätigte Zug zählt, auch mehrere im selben Block. Pro Spieler und Runde zählen höchstens **300** Züge (ADR 0012, ersetzt ADR 0006). Der Client sendet höchstens 10 pro Sekunde.
 - **Beträge:** Eine Einzahlung muss mindestens **2 KAS** und darf höchstens **10 KAS** betragen. Was über 10 KAS liegt, wird sofort an die Rückgabe-Adresse zurückgezahlt (ADR 0005).
 
 ## Glossar
@@ -35,7 +35,8 @@ Entscheidungen stehen als ADRs in `docs/adr/`.
 | **Rückgabe-Adresse** | Die eigene `kaspa:`-Adresse des Spielers, an die das Restguthaben am Ende einer Sitzung geht. Wird vor der Einzahlung angegeben. | Absenderadresse, Payout-Adresse |
 | **Auszahlung** | Die Transaktion am Ende einer Sitzung, die das gesamte Restguthaben an die Rückgabe-Adresse schickt. | Sweep, Withdraw, Rückzahlung |
 | **Bestenliste** | Globale Rangliste der besten Sprint-Ergebnisse. Jeder Eintrag wird vor dem Speichern gegen die Chain geprüft (ADR 0007). | Leaderboard, Highscore-Tabelle |
-| **DAA-Score** | Der fortlaufende Zähler der Kaspa-Blöcke (etwa 10 pro Sekunde). BlockTug misst damit Rundenstart, Rundenende und das Zug-Limit, statt Uhren der Geräte zu verwenden. | Blockhöhe, Timestamp |
+| **DAA-Score** | Der fortlaufende Zähler der Kaspa-Blöcke (etwa 10 pro Sekunde). BlockTug misst damit Rundenstart, Rundenende und Nachlauf, statt Uhren der Geräte zu verwenden. Parallele Blöcke können denselben DAA-Score haben. | Blockhöhe, Timestamp |
+| **Nachlauf** | Die 20 DAA-Scores (etwa 2 s) nach Rundenende, in denen noch unterwegs befindliche Züge gezählt werden (ADR 0012). | Overtime, Verlängerung |
 | **Duell-ID** | Zufällige Kennung eines Duells. Steckt im Einladungslink und im Payload der Bereit-Transaktionen (ADR 0011). | Match-ID, Room |
 | **Bestätigt** | Ein Zug ist bestätigt, sobald seine Transaktion in einem Block im BlockDAG steckt (siehe ADR 0002). | angekommen, durch, final |
 | **Blockzeit** | Gemessene Zeit von *gesendet* bis *bestätigt* für einen einzelnen Zug. Wird im Spiel angezeigt. | Latenz, Ping |
@@ -78,4 +79,22 @@ Folgerungen:
 - **Testnet-10 läuft derzeit nur mit etwa der halben Blockrate** und schwankt stark. Eine Runde mit 300 DAA-Scores dauert dort fast eine Minute, und das Zug-Limit liegt effektiv bei etwa 5 pro Sekunde. Auf Mainnet sind 300 DAA-Scores etwa 32 s. Testnet-Ergebnisse zum Durchsatz deshalb immer an der gemessenen Blockrate messen, nicht an 10/s.
 - **Gebühren:** Mainnet liegt aktuell in allen Stufen bei der Mindest-Feerate, ein Zug kostet also die berechneten 0,00165 KAS.
 - **Die Verzögerung „Block-Zeitstempel → hier“ taugt nicht als Latenz-Maß**, weil der Zeitstempel vom Miner kommt und Uhrabweichungen enthält (Mainnet p50 1,2 s, Testnet 0,23 s). Maßgeblich ist die Zeit Senden → im Block aus Test 3 bis 5.
-- Offen bleiben Fragen 2, 4 und 5 sowie Test 3 bis 6. Dafür braucht die Testseite tKAS, Frage 4 außerdem einen Lauf am Handy.
+### Volle Messung (2026-11-29, Mac, Safari 26, Testnet-10)
+
+| Messgröße | Wert |
+|---|---|
+| Blöcke pro Sekunde / DAA pro Sekunde | 10,15 / 10,15 (je Sekunde 6 bis 16); 321 Blöcke auf 231 DAA-Scores |
+| Signieren pro Zug | 0,36 ms im Mittel, p95 1 ms |
+| Gebühr pro Zug | 164.600 Sompi = 0,00165 KAS (alle Feerate-Stufen bei 100) |
+| Einzelner Zug: Senden → im Block → angenommen | 25 ms → 521 ms → 522 ms |
+| Kette aus 10 Zügen | alle im Block nach 2,56 s, also **3,9 Züge/s**; Abstand der Glieder p50 169 ms, max 848 ms |
+| Burst 10 s, 40 Spuren, Kettentiefe 3 | 100 gesendet, 100 im Block, **10/s**; Senden → Block p50 600 ms, p95 1,26 s |
+| Davon zählbar nach ADR 0006 | nur 16, Regel verworfen, siehe ADR 0012 |
+| Auszahlung, 40 Inputs | Mass 47.866 g, Gebühr 0,045 KAS, im Block nach 1,0 s |
+
+Folgerungen:
+
+- **Frage 2:** Eine einzelne Kette schafft etwa 4 Züge pro Sekunde. Mit mehreren Spuren sind 10 pro Sekunde erreichbar. Offen ist, ob die **4 Spuren** reichen, die eine Einzahlung von 2 KAS erlaubt. Der Burst lief mit 40 Spuren, weil der Faucet 10.000 tKAS geliefert hat. Nächster Lauf: Spike v0.1.1 mit 4 bzw. 9 Spuren.
+- **Frage 4:** Am Mac kein Thema. Der Lauf am Handy fehlt noch.
+- **Frage 5:** 300 DAA-Scores entsprachen 29,6 s. Die Blockrate von Testnet-10 schwankt aber von Stunde zu Stunde (vorher 5,2/s).
+- Miner bündeln Transaktionen: Vom Senden bis zum Block vergehen etwa 0,6 s, und mehrere Züge landen im selben Block. Das Seil bewegt sich also eher in kleinen Sprüngen als gleichmäßig. Die Animation sollte das glätten.

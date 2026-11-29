@@ -126,8 +126,10 @@ textarea{width:100%;min-height:160px;font:13px/1.4 ui-monospace,Menlo,Consolas,m
 
   <section class="card" id="c5">
     <h2>5 · Zugfolge B: parallele Spuren <span class="badge" id="b5">offen</span></h2>
-    <p>Teilt das Guthaben in mehrere UTXOs („Spuren“) auf und feuert dann 10 Sekunden lang 10 Züge pro Sekunde. Gezählt wird nach der Regel aus ADR 0006: höchstens ein Zug pro DAA-Score.</p>
+    <p>Teilt das Guthaben in mehrere UTXOs („Spuren“) auf und feuert dann 10 Sekunden lang 10 Züge pro Sekunde. Gezählt wird nach ADR 0012: jeder bestätigte Zug mit 2 s Nachlauf, höchstens 10 pro Sekunde Burst-Dauer.</p>
     <div class="row">
+      <label for="maxLanes">Spuren</label>
+      <select id="maxLanes"><option value="4" selected>4 (wie 2 KAS Einzahlung)</option><option value="9">9 (wie 10 KAS Einzahlung)</option><option value="40">so viele wie möglich</option></select>
       <button id="split">Aufteilen</button>
       <button class="sec" id="double">Spuren verdoppeln</button>
     </div>

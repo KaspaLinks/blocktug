@@ -2,7 +2,7 @@
 // Nur für Testnet. Kein Produktionscode.
 import * as kaspa from './kaspa/kaspa.js';
 
-const VERSION = 'spike-0.1.0';
+const VERSION = 'spike-0.1.1';
 const NET = 'testnet-10';
 const SOMPI = 100_000_000n;
 const MAX_MASS_SPLIT = 90_000n;          // Sicherheitsabstand zu maximumStandardTransactionMass (100 000)
@@ -421,10 +421,10 @@ async function test4() {
 // ---------- Test 5: Spuren ----------
 function makeLane(i, entry) { return { i, entry, start: entry, good: null, inflight: 0, dead: false, queue: Promise.resolve() }; }
 
-function planSplit(entry) {
+function planSplit(entry, maxN = 40) {
   const amount = BigInt(entry.amount);
   let best = null;
-  for (let n = 2; n <= 40; n++) {
+  for (let n = 2; n <= maxN; n++) {
     const each = (amount - 2_000_000n) / BigInt(n);
     if (each < 25_000_000n) break;
     const outs = Array.from({ length: n }, () => ({ address: S.address, amount: each }));
@@ -462,7 +462,7 @@ async function doSplit() {
   needConn(); await settle(); needFunds(SOMPI);
   if (!S.feeZug) await computeFee();
   const e = plainEntry(largestUtxo());
-  const plan = planSplit(e);
+  const plan = planSplit(e, Number($('maxLanes').value) || 40);
   if (!plan) throw new Error('Guthaben zu klein zum Aufteilen.');
   const r = await splitInto(e, plan.n, 'split');
   log(`Aufteilen in ${plan.n} Spuren gesendet (${r.id}), Gebühr ${kas(r.fee)} tKAS.`);
@@ -535,13 +535,24 @@ async function test5() {
   const ps = ids.map((id) => S.pending.get(id)).filter(Boolean);
   const inBlock = ps.filter((p) => p.tBlock);
   const lat = inBlock.map((p) => p.tBlock - p.tSent);
+  // Wertung nach ADR 0012: alle bestätigten Züge im Fenster [Start, Ende + 20 DAA), gedeckelt auf 10 pro Sekunde Burst-Dauer.
   const daaWindowEnd = daaStart + BigInt(Math.round(secs * 10));
-  const countable = new Set(inBlock.filter((p) => p.blockDaa >= daaStart && p.blockDaa < daaWindowEnd).map((p) => p.blockDaa.toString())).size;
+  const graceEnd = daaWindowEnd + 20n;
+  const inWindow = inBlock.filter((p) => p.blockDaa >= daaStart && p.blockDaa < graceEnd);
+  const cap = Math.round(secs * 10);
+  const countable = Math.min(cap, inWindow.length);
+  const inGrace = inWindow.filter((p) => p.blockDaa >= daaWindowEnd).length;
+  const afterGrace = inBlock.filter((p) => p.blockDaa >= graceEnd).length;
+  const perDaa = new Map(); for (const p of inBlock) { const k = p.blockDaa.toString(); perDaa.set(k, (perDaa.get(k) || 0) + 1); }
+  const countableOld = new Set(inBlock.filter((p) => p.blockDaa >= daaStart && p.blockDaa < daaWindowEnd).map((p) => p.blockDaa.toString())).size;
   const res = {
     lanes: S.lanes.length, depth, seconds: +secs.toFixed(1), ticks: Math.round(secs * 1000 / tick),
     sent: ids.length, submitted: ps.filter((p) => p.tSubmit).length, inBlock: inBlock.length, errors, skippedTicks: skipped,
     latencyMsP50: r0(pct(lat, 50)), latencyMsP95: r0(pct(lat, 95)), latencyMsMax: r0(lat.length ? Math.max(...lat) : null),
-    inBlockPerSec: +(inBlock.length / secs).toFixed(2), countable, countablePerSec: +(countable / secs).toFixed(2),
+    inBlockPerSec: +(inBlock.length / secs).toFixed(2),
+    countable, countablePerSec: +(countable / secs).toFixed(2), inGrace, afterGrace,
+    distinctDaa: perDaa.size, maxZuegeSameDaa: perDaa.size ? Math.max(...perDaa.values()) : 0,
+    countableOldRule0006: countableOld,
     feeSpentKas: kas(S.feeZug * BigInt(ps.filter((p) => p.tSubmit).length)),
   };
   S.report.t5_burst = [...(S.report.t5_burst || []), res];
@@ -553,7 +564,9 @@ async function test5() {
     ['Ausgelassen (keine freie Spur)', res.skippedTicks],
     ['Fehler', res.errors],
     ['Im Block pro Sekunde', res.inBlockPerSec],
-    ['Zählbar nach ADR 0006 pro Sekunde', res.countablePerSec],
+    ['Zählbar nach ADR 0012 pro Sekunde', res.countablePerSec],
+    ['Davon erst im Nachlauf / danach verloren', `${res.inGrace} / ${res.afterGrace}`],
+    ['Verschiedene DAA-Scores / max. Züge in einem', `${res.distinctDaa} / ${res.maxZuegeSameDaa}`],
     ['Senden → Block (p50 / p95 / max)', `${res.latencyMsP50 ?? '–'} / ${res.latencyMsP95 ?? '–'} / ${res.latencyMsMax ?? '–'} ms`],
     ['Gebühren dieses Bursts', `${res.feeSpentKas} tKAS`],
   ]);

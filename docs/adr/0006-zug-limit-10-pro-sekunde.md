@@ -1,6 +1,6 @@
 # 0006 – Höchstens 10 Züge pro Sekunde, durchgesetzt bei der Wertung
 
-- **Status:** Angenommen
+- **Status:** Ersetzt durch [ADR 0012](0012-zaehlregel-alle-zuege-max-300.md) am 2026-11-29. Die Messung hat gezeigt, dass „ein Zug pro DAA-Score“ gebündelte Blöcke bestraft.
 - **Datum:** 2026-11-29
 
 ## Kontext
