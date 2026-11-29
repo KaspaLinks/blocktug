@@ -61,3 +61,21 @@ Die Testseite für 1–5 liegt in `spike/`.
 - **Notifications (Frage 1):** Der Node hängt an Block-Benachrichtigungen die Verbose Data mit allen Transaktions-IDs an. Ob öffentliche Nodes das vollständig durchreichen, misst Test 1.
 - **SDK-Größe:** Das WASM-Modul wiegt 11,4 MB, gzip 4,5 MB. Für die echte App am Handy ist das ein Ladezeit-Thema.
 - **Testnet:** In v2.1.0 ist Testnet-10 das einzige unterstützte Testnet (es hat Toccata bekommen).
+
+### Erste Messung (2026-11-29, Mac, Desktop-App-Browser, öffentliche Nodes über den Resolver)
+
+| | Testnet-10 (30 s) | Mainnet (20 s, nur lesend) |
+|---|---|---|
+| Blöcke pro Sekunde (empfangen) | 5,2 | 9,55 |
+| DAA-Score pro Sekunde | 5,2 (je Sekunde 2 bis 11) | 9,35 |
+| Blöcke mit Transaktions-IDs | 100 % | 100 % |
+| Feerate (Priorität / normal / niedrig) | – | 100 / 100 / 100 Sompi/g |
+| Ø Transaktionen pro Block | – | 1,2 (fast nur Coinbase) |
+
+Folgerungen:
+
+- **Frage 1 beantwortet:** Öffentliche Nodes liefern alle Blöcke samt Transaktions-IDs. Payloads anderer Nutzer kamen ebenfalls an. Erkennung per Block-Benachrichtigung funktioniert.
+- **Testnet-10 läuft derzeit nur mit etwa der halben Blockrate** und schwankt stark. Eine Runde mit 300 DAA-Scores dauert dort fast eine Minute, und das Zug-Limit liegt effektiv bei etwa 5 pro Sekunde. Auf Mainnet sind 300 DAA-Scores etwa 32 s. Testnet-Ergebnisse zum Durchsatz deshalb immer an der gemessenen Blockrate messen, nicht an 10/s.
+- **Gebühren:** Mainnet liegt aktuell in allen Stufen bei der Mindest-Feerate, ein Zug kostet also die berechneten 0,00165 KAS.
+- **Die Verzögerung „Block-Zeitstempel → hier“ taugt nicht als Latenz-Maß**, weil der Zeitstempel vom Miner kommt und Uhrabweichungen enthält (Mainnet p50 1,2 s, Testnet 0,23 s). Maßgeblich ist die Zeit Senden → im Block aus Test 3 bis 5.
+- Offen bleiben Fragen 2, 4 und 5 sowie Test 3 bis 6. Dafür braucht die Testseite tKAS, Frage 4 außerdem einen Lauf am Handy.
