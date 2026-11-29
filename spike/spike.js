@@ -2,7 +2,7 @@
 // Nur für Testnet. Kein Produktionscode.
 import * as kaspa from './kaspa/kaspa.js';
 
-const VERSION = 'spike-0.1.1';
+const VERSION = 'spike-0.1.2';
 const NET = 'testnet-10';
 const SOMPI = 100_000_000n;
 const MAX_MASS_SPLIT = 90_000n;          // Sicherheitsabstand zu maximumStandardTransactionMass (100 000)
@@ -10,6 +10,17 @@ const PAYLOAD_HEX = hex('BT1:z:spike');  // jeder Zug trägt dieses Payload
 const BT1_HEX = hex('BT1:');
 const KEY_STORE = 'bt-spike-key';
 const RET_STORE = 'bt-spike-ret';
+const SWEEP_STORE = 'bt-spike-last-sweep';
+
+// Zeigt nach einem Neuladen, wohin die letzte Auszahlung ging (sonst wirkt das leere Wallet wie ein Verlust).
+function showLastSweep() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(SWEEP_STORE) || 'null'); } catch { /* egal */ }
+  const el = document.getElementById('lastSweep');
+  if (!s || !el) return;
+  el.hidden = false;
+  el.textContent = `Letzte Auszahlung: ${s.kas} tKAS am ${new Date(s.at).toLocaleString('de-DE')} an ${s.to}. Zum erneuten Testen von dort wieder tKAS an die Adresse oben schicken.`;
+}
 
 const $ = (id) => document.getElementById(id);
 const S = {
@@ -594,6 +605,8 @@ async function test6() {
   const id = await submit(tx, { kind: 'sweep' });
   await waitFor([id], 'tBlock', 20000);
   const p = S.pending.get(id);
+  try { localStorage.setItem(SWEEP_STORE, JSON.stringify({ txid: id, to, kas: kas(total - minFee), at: new Date().toISOString() })); } catch { /* egal */ }
+  showLastSweep();
   const res = { inputs: entries.length, totalKas: kas(total), feeKas: kas(minFee), mass: kaspa.calculateTransactionMass(NET, tx, 1), txid: id, blockMs: p.tBlock ? r0(p.tBlock - p.tSent) : null, rest: S.utxos.length > 60 ? 'mehr als 60 UTXOs, bitte erneut auszahlen' : null };
   S.report.t6_sweep = res;
   S.lanes = [];
@@ -615,6 +628,7 @@ async function main() {
   log(`SDK geladen in ${S.report.sdkLoadMs} ms.`);
   loadKey();
   try { const r = localStorage.getItem(RET_STORE); if (r) $('ret').value = r; } catch { /* egal */ }
+  showLastSweep();
 
   $('run1').onclick = () => guard($('run1'), test1);
   $('run2').onclick = () => guard($('run2'), test2);
