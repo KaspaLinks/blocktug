@@ -10,7 +10,7 @@ BlockTug soll über kaspalinks.com bekannt werden. KaspaLinks ist nicht-custodia
 ## Entscheidung
 
 1. **Verlinkung:** kaspalinks.com verlinkt BlockTug, z. B. mit einem Banner oder einem Bereich „Apps auf Kaspa“. Der Telegram-Bot verweist ebenfalls darauf.
-2. **Claim-Link in der Duell-Einladung:** Wer einen Freund herausfordert, kann ihm optional über einen KaspaLinks-Claim-Link Startguthaben mitschicken (Standard: 2 KAS, also die Mindesteinzahlung). Der Freund holt die KAS auf seine eigene Wallet und zahlt dann ganz normal ein. Nicht abgeholte KAS gehen von selbst an den Absender zurück.
+2. **Claim-Link in der Duell-Einladung:** Wer einen Freund herausfordert, kann ihm optional über einen KaspaLinks-Claim-Link Startguthaben mitschicken (Standard: 10 KAS, also die feste Einzahlung nach ADR 0013). Der Freund holt die KAS auf seine eigene Wallet und zahlt dann ganz normal ein. Nicht abgeholte KAS gehen von selbst an den Absender zurück.
 3. **Tipp-Link im Spiel:** „BlockTug unterstützen“ ist ein KaspaLinks-Payment-Link mit freiem Betrag. Im Spiel selbst gibt es keine Käufe.
 4. **Keine Giveaways** in der ersten Version. Gewinne an Spielergebnisse zu koppeln wäre rechtlich heikel, weil Spielen Gebühren kostet.
 

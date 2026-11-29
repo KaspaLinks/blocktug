@@ -16,3 +16,4 @@ Jede Entscheidung steht in einer eigenen Datei. Hier die Kurzfassung:
 | [0010](0010-open-source.md) | Open Source von Anfang an (KaspaLinks/blocktug), Lizenz MIT | Angenommen |
 | [0011](0011-duell-start-ueber-die-chain.md) | Duell-Start und Gegnererkennung über Bereit-Transaktionen auf der Chain | Vorgeschlagen |
 | [0012](0012-zaehlregel-alle-zuege-max-300.md) | Jeder bestätigte Zug zählt, max. 300 pro Runde, 2 s Nachlauf | Angenommen |
+| [0013](0013-feste-einzahlung-10-kas-9-spuren.md) | Feste Einzahlung 10 KAS für alle, 9 Spuren, Kettentiefe 3 | Angenommen |

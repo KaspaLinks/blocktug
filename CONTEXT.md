@@ -16,7 +16,7 @@ Entscheidungen stehen als ADRs in `docs/adr/`.
 - **Sprint:** Gewertet wird die Zahl der bestätigten Züge in der Runde.
 - **Duell:** Wer am Ende der Runde mehr bestätigte Züge hat, gewinnt. Das Seil zeigt live die Differenz. Bei Gleichstand endet das Duell unentschieden.
 - **Zug-Limit:** Jeder bestätigte Zug zählt, auch mehrere im selben Block. Pro Spieler und Runde zählen höchstens **300** Züge (ADR 0012, ersetzt ADR 0006). Der Client sendet höchstens 10 pro Sekunde.
-- **Beträge:** Eine Einzahlung muss mindestens **2 KAS** und darf höchstens **10 KAS** betragen. Was über 10 KAS liegt, wird sofort an die Rückgabe-Adresse zurückgezahlt (ADR 0005).
+- **Beträge:** Jeder Spieler zahlt **genau 10 KAS** ein. Daraus werden 9 Spuren, sodass alle dieselbe Höchstgeschwindigkeit haben. Überschuss wird sofort an die Rückgabe-Adresse zurückgezahlt (ADR 0013, vorher 2–10 KAS).
 
 ## Glossar
 
@@ -30,7 +30,9 @@ Entscheidungen stehen als ADRs in `docs/adr/`.
 | **Startguthaben** | KAS, die ein Herausforderer einem Freund optional über einen KaspaLinks-Claim-Link mitschickt, damit er einzahlen kann (ADR 0008). | Bonus, Airdrop, Gratis-KAS |
 | **Seil** | Anzeige des Spielstands im Duell: Jeder bestätigte Zug verschiebt das Seil zur Seite des Spielers. | Balken, Score-Bar |
 | **Session-Wallet** | Ein Wegwerf-Schlüssel, der nur im Browser lebt und nur für eine Spielsitzung existiert. Er sendet die Züge ohne Wallet-Popup. | Burner, Spiel-Wallet, Hot Wallet |
-| **Einzahlung** | Die einmalige Überweisung vom Wallet des Spielers auf das Session-Wallet zu Beginn. | Deposit, Einsatz |
+| **Einzahlung** | Die einmalige Überweisung von genau 10 KAS vom Wallet des Spielers auf das Session-Wallet zu Beginn (ADR 0013). | Deposit, Einsatz |
+| **Spur** | Eines der 9 UTXOs, in die das Session-Wallet die Einzahlung aufteilt. Jede Spur ist eine Kette von Zügen, mit höchstens 3 gleichzeitig unterwegs (Kettentiefe). | Lane, Kanal, Slot |
+| **Kettentiefe** | Wie viele Züge einer Spur gleichzeitig gesendet, aber noch nicht im Block sein dürfen. Festgelegt auf 3. | Pipeline, Queue |
 | **Sitzung** | Alles von der Einzahlung bis zur Auszahlung: Eine Sitzung kann mehrere Sprints und Duelle umfassen. | Session (im UI-Text), Login |
 | **Rückgabe-Adresse** | Die eigene `kaspa:`-Adresse des Spielers, an die das Restguthaben am Ende einer Sitzung geht. Wird vor der Einzahlung angegeben. | Absenderadresse, Payout-Adresse |
 | **Auszahlung** | Die Transaktion am Ende einer Sitzung, die das gesamte Restguthaben an die Rückgabe-Adresse schickt. | Sweep, Withdraw, Rückzahlung |
@@ -98,3 +100,18 @@ Folgerungen:
 - **Frage 4:** Am Mac kein Thema. Der Lauf am Handy fehlt noch.
 - **Frage 5:** 300 DAA-Scores entsprachen 29,6 s. Die Blockrate von Testnet-10 schwankt aber von Stunde zu Stunde (vorher 5,2/s).
 - Miner bündeln Transaktionen: Vom Senden bis zum Block vergehen etwa 0,6 s, und mehrere Züge landen im selben Block. Das Seil bewegt sich also eher in kleinen Sprüngen als gleichmäßig. Die Animation sollte das glätten.
+
+### Spuren-Messung (2026-11-29, Spike v0.1.1, Mac/Safari, Testnet-10)
+
+| Spuren × Kettentiefe | im Block pro s | Senden → Block p50 / p95 | erst im Nachlauf | max. Züge in einem DAA-Score |
+|---|---|---|---|---|
+| 4 × 2 | 6,9 | 0,78 / 1,86 s | 0 | 4 |
+| 4 × 3 | 7,9 | 1,29 / 1,78 s | 0 | 4 |
+| 9 × 2 | 9,6 | 1,02 / 1,80 s | 12 | 9 |
+| 9 × 3 | 10,0 | 1,08 / 1,73 s | 4 | 9 |
+
+Dazu: einzelner Zug 1,0 s bis zum Block, Kette aus 10 Zügen 2,7/s. Alle Züge kamen an, keiner fiel aus dem Nachlauf.
+
+- **Frage 2 beantwortet:** 10 Züge pro Sekunde brauchen etwa 9 Spuren mit Kettentiefe 3. Daraus folgt ADR 0013 (feste Einzahlung 10 KAS).
+- Die Zeit Senden → Block schwankt auf Testnet-10 zwischen den Läufen (0,5 bis 1,3 s p50). **Noch offen:** dieselbe Messung auf Mainnet mit echten KAS (Kosten pro 10-s-Burst ≈ 0,17 KAS plus Aufteilen).
+- **Frage 4 weiter offen:** Alle Läufe bisher am Mac. Ein Lauf am Handy fehlt.
