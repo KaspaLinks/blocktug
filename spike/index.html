@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlockTug Spike</title>
+<link rel="icon" href="data:,">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https: wss:; img-src 'self' data:; style-src 'self' 'unsafe-inline'">
+<style>
+/*
+  VOICE   sachliches Prüfstand-Werkzeug, kein Spiel
+  IDEA    Messprotokoll eines Labors: jede Karte ist ein Versuch mit Ergebnis
+  PICTURE die Live-Statusleiste (Verbindung, DAA, Guthaben) als Messgerät oben
+  COLOUR  Kaspa-Türkis als Akzent, Tinte auf Weiß bzw. Hellgrau auf Nachtblau
+  LAYOUT  eine Spalte, Karten untereinander, Ergebnisse als Tabellenzeilen
+*/
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f7,#0e1417);--card:light-dark(#fff,#162026);--ink:light-dark(#122027,#e4ecef);--mute:light-dark(#5a6a72,#93a5ad);--line:light-dark(#dde4e7,#26343b);--acc:#2a9d8f;--acc2:light-dark(#e6f5f3,#163a36);--bad:#d64545;--ok:#2f9e5f;--warn:#c98a12}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:10px max(4vw,14px)}
+h1{font-size:20px;line-height:1.1;margin:0 0 6px}
+h1 small{font-weight:500;color:var(--mute);font-size:14px}
+.gauges{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.g{background:var(--acc2);border-radius:8px;padding:6px 8px}
+.g b{display:block;font-size:13px;color:var(--mute);font-weight:500}
+.g span{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+main{max-width:760px;margin:0 auto;padding:14px max(4vw,14px) 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.card h2{font-size:17px;margin:0 0 4px;display:flex;gap:8px;align-items:center}
+.card p{margin:4px 0 10px;color:var(--mute);font-size:15px}
+.badge{font-size:13px;font-weight:600;border-radius:99px;padding:1px 9px;background:var(--line);color:var(--mute)}
+.badge.ok{background:var(--ok);color:#fff}.badge.bad{background:var(--bad);color:#fff}.badge.run{background:var(--warn);color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--acc);background:var(--acc);color:#fff;font-weight:600;cursor:pointer}
+button.sec{background:transparent;color:var(--acc)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+select,input{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px}
+input{width:100%}
+label{font-size:14px;color:var(--mute)}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
+td{padding:5px 0;border-top:1px solid var(--line);vertical-align:top}
+td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:10px}
+.addr{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;overflow-wrap:anywhere;background:var(--bg);border-radius:8px;padding:8px;margin:6px 0}
+.wallet{display:grid;grid-template-columns:132px minmax(0,1fr);gap:12px;align-items:start}
+#qr{width:132px;height:132px;background:#fff;border-radius:8px;padding:6px}
+#qr svg{width:100%;height:100%}
+a{color:var(--acc)}
+.note{font-size:14px;color:var(--mute)}
+.warn{background:light-dark(#fff6e0,#3a2e12);border-radius:8px;padding:8px 10px;font-size:14px;margin:8px 0}
+textarea{width:100%;min-height:160px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px}
+#log{font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;max-height:220px;overflow:auto;background:var(--bg);border-radius:8px;padding:8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s linear}
+@media(max-width:600px){.gauges{grid-template-columns:repeat(2,minmax(0,1fr))}.wallet{grid-template-columns:1fr}#qr{margin:0 auto}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>BlockTug Spike <small>Testnet-10 · Prüfstand für die Annahmen aus CONTEXT.md</small></h1>
+  <div class="gauges">
+    <div class="g"><b>Verbindung</b><span id="gConn">–</span></div>
+    <div class="g"><b>DAA-Score</b><span id="gDaa">–</span></div>
+    <div class="g"><b>Guthaben</b><span id="gBal">–</span></div>
+    <div class="g"><b>Offene Züge</b><span id="gPend">0</span></div>
+  </div>
+</header>
+<main>
+  <div class="warn">Nur Testnet-10. Der Schlüssel liegt unverschlüsselt im Browser. Schick hier keine echten KAS hin.</div>
+
+  <section class="card" id="c1">
+    <h2>1 · Netz &amp; Blöcke <span class="badge" id="b1">offen</span></h2>
+    <p>Misst 30 Sekunden lang, wie viele Block-Benachrichtigungen ankommen, ob Transaktions-IDs und Payloads mitkommen, und wie gleichmäßig der DAA-Score läuft. Ohne Guthaben möglich.</p>
+    <div class="row"><button id="run1">30-s-Messung starten</button></div>
+    <div class="bar"><i id="p1"></i></div>
+    <table id="r1"></table>
+  </section>
+
+  <section class="card" id="c2">
+    <h2>2 · Signieren auf diesem Gerät <span class="badge" id="b2">offen</span></h2>
+    <p>Baut und signiert 100 Züge offline. Für 10 Züge pro Sekunde muss ein Zug deutlich unter 100 ms brauchen. Ohne Guthaben möglich.</p>
+    <div class="row"><button id="run2">100 Züge signieren</button></div>
+    <table id="r2"></table>
+  </section>
+
+  <section class="card" id="cw">
+    <h2>Session-Wallet</h2>
+    <div class="wallet">
+      <div id="qr" aria-label="QR-Code der Adresse"></div>
+      <div>
+        <label>Adresse (Testnet-10)</label>
+        <div class="addr" id="addr">–</div>
+        <div class="row">
+          <button class="sec" id="copyAddr">Adresse kopieren</button>
+          <button class="sec" id="refresh">Guthaben prüfen</button>
+        </div>
+        <p class="note">tKAS gibt es kostenlos im Faucet: <a id="fau1" href="https://faucet-tn10.kaspanet.io/" target="_blank" rel="noopener">faucet-tn10.kaspanet.io</a> oder <a id="fau2" href="https://faucet-testnet.kaspanet.io/" target="_blank" rel="noopener">faucet-testnet.kaspanet.io</a>. Für alle Tests reichen 10 tKAS. <a id="expl" href="https://explorer-tn10.kaspa.org/" target="_blank" rel="noopener">Im Explorer ansehen</a></p>
+      </div>
+    </div>
+    <details><summary class="note">Schlüssel verwalten</summary>
+      <div class="row" style="margin-top:8px"><button class="sec" id="showKey">Schlüssel anzeigen</button><button class="sec" id="newKey">Neues Wallet</button></div>
+      <div class="addr" id="keyBox" hidden></div>
+    </details>
+  </section>
+
+  <section class="card" id="c3">
+    <h2>3 · Kosten &amp; erster Zug <span class="badge" id="b3">offen</span></h2>
+    <p>Berechnet Mass und Gebühr eines Zugs (1 Input, 1 Output, Payload „BT1:“), fragt die Gebührenschätzung des Nodes ab und sendet einen echten Zug. Gemessen wird die Zeit bis zum Block und bis zur Annahme.</p>
+    <div class="row">
+      <label for="feeMode">Gebühr</label>
+      <select id="feeMode"><option value="prio">Priorität (empfohlen)</option><option value="min">Minimum</option></select>
+      <button id="run3">Messen + 1 Zug senden</button>
+    </div>
+    <table id="r3"></table>
+  </section>
+
+  <section class="card" id="c4">
+    <h2>4 · Zugfolge A: eine Kette <span class="badge" id="b4">offen</span></h2>
+    <p>Sendet 10 Züge so schnell wie möglich hintereinander. Jeder gibt den noch unbestätigten Output des vorigen aus. Zeigt, wie lange ein Kettenglied braucht.</p>
+    <div class="row"><button id="run4">10 Züge als Kette</button></div>
+    <table id="r4"></table>
+  </section>
+
+  <section class="card" id="c5">
+    <h2>5 · Zugfolge B: parallele Spuren <span class="badge" id="b5">offen</span></h2>
+    <p>Teilt das Guthaben in mehrere UTXOs („Spuren“) auf und feuert dann 10 Sekunden lang 10 Züge pro Sekunde. Gezählt wird nach der Regel aus ADR 0006: höchstens ein Zug pro DAA-Score.</p>
+    <div class="row">
+      <button id="split">Aufteilen</button>
+      <button class="sec" id="double">Spuren verdoppeln</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label for="depth">Kettentiefe pro Spur</label>
+      <select id="depth"><option>1</option><option selected>2</option><option>3</option></select>
+      <button id="run5">10-s-Burst</button>
+    </div>
+    <div class="bar"><i id="p5"></i></div>
+    <table id="r5"></table>
+  </section>
+
+  <section class="card" id="c6">
+    <h2>6 · Auszahlung <span class="badge" id="b6">offen</span></h2>
+    <p>Schickt das gesamte Guthaben an eine Rückgabe-Adresse (ADR 0004). Am besten deine eigene Testnet-Adresse, z. B. aus KasWare im Testnet-Modus.</p>
+    <label for="ret">Rückgabe-Adresse (kaspatest:…)</label>
+    <input id="ret" autocomplete="off" spellcheck="false" placeholder="kaspatest:q…">
+    <div class="row" style="margin-top:8px"><button id="run6">Alles auszahlen</button></div>
+    <table id="r6"></table>
+  </section>
+
+  <section class="card">
+    <h2>Bericht</h2>
+    <p>Enthält alle Messwerte, aber keinen Schlüssel. Kopieren und im Chat einfügen.</p>
+    <div class="row"><button id="copyRep">Bericht kopieren</button><span class="note" id="copyMsg"></span></div>
+    <textarea id="report" readonly></textarea>
+  </section>
+
+  <section class="card">
+    <h2>Protokoll</h2>
+    <div id="log"></div>
+    <p class="note" id="ver"></p>
+  </section>
+</main>
+<script src="vendor/qrcode.js"></script>
+<script type="module" src="spike.js"></script>
+</body>
+</html>

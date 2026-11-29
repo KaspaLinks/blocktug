@@ -1,0 +1,63 @@
+# BlockTug – Kontext & Glossar
+
+BlockTug ist ein Tauzieh-Spiel auf Kaspa. Jeder Zug ist eine echte Kaspa-Transaktion.
+Es soll zeigen, wie schnell Kaspa ist (10 Blöcke pro Sekunde), und wird über kaspalinks.com beworben.
+
+Dieses Dokument ist die gemeinsame Sprache des Projekts. Code, UI-Texte und Docs verwenden die Begriffe genau so.
+Entscheidungen stehen als ADRs in `docs/adr/`.
+
+## Rahmen
+
+- **Zielgruppe der ersten Version:** die Kaspa-Community, also Leute mit eigener Wallet und eigenen KAS. Onboarding für Krypto-Neulinge kommt später.
+
+## Spielregeln
+
+- Eine **Runde** dauert **30 Sekunden**. Damit beide Spieler dieselbe Uhr haben, wird sie über die Chain gemessen: Eine Runde beginnt bei einem bestimmten DAA-Score und umfasst die nächsten 300 DAA-Scores (10 BPS × 30 s). Es zählen nur Züge, deren Block in diesem Fenster liegt.
+- **Sprint:** Gewertet wird die Zahl der bestätigten Züge in der Runde.
+- **Duell:** Wer am Ende der Runde mehr bestätigte Züge hat, gewinnt. Das Seil zeigt live die Differenz. Bei Gleichstand endet das Duell unentschieden.
+- **Zug-Limit:** Pro Spieler zählt höchstens ein Zug pro DAA-Score, also maximal 10 pro Sekunde und 300 pro Runde (ADR 0006).
+- **Beträge:** Eine Einzahlung muss mindestens **2 KAS** und darf höchstens **10 KAS** betragen. Was über 10 KAS liegt, wird sofort an die Rückgabe-Adresse zurückgezahlt (ADR 0005).
+
+## Glossar
+
+| Begriff | Bedeutung | Nicht verwenden |
+|---|---|---|
+| **Zug** | Eine Transaktion, die ein Spieler während einer Runde sendet. Ein Zug zählt erst, wenn er bestätigt ist (siehe *Bestätigt*). | Klick, Tap, Schuss |
+| **Runde** | Ein zeitlich begrenzter Spielabschnitt, in dem Züge gezählt werden. | Level, Match (für eine einzelne Runde) |
+| **Sprint** | Solo-Modus: ein Spieler, eine Runde gegen die Uhr. Gewertet wird die Zahl der bestätigten Züge. | Solo-Match, Training |
+| **Duell** | 1-gegen-1-Modus: Zwei Spieler ziehen gleichzeitig am Seil. Kommt über einen Einladungslink zustande, nicht über Matchmaking. | Match, PvP, Battle |
+| **Einladungslink** | Link, mit dem ein Spieler einen bestimmten Gegner in ein Duell holt. | Invite, Lobby-Link |
+| **Startguthaben** | KAS, die ein Herausforderer einem Freund optional über einen KaspaLinks-Claim-Link mitschickt, damit er einzahlen kann (ADR 0008). | Bonus, Airdrop, Gratis-KAS |
+| **Seil** | Anzeige des Spielstands im Duell: Jeder bestätigte Zug verschiebt das Seil zur Seite des Spielers. | Balken, Score-Bar |
+| **Session-Wallet** | Ein Wegwerf-Schlüssel, der nur im Browser lebt und nur für eine Spielsitzung existiert. Er sendet die Züge ohne Wallet-Popup. | Burner, Spiel-Wallet, Hot Wallet |
+| **Einzahlung** | Die einmalige Überweisung vom Wallet des Spielers auf das Session-Wallet zu Beginn. | Deposit, Einsatz |
+| **Sitzung** | Alles von der Einzahlung bis zur Auszahlung: Eine Sitzung kann mehrere Sprints und Duelle umfassen. | Session (im UI-Text), Login |
+| **Rückgabe-Adresse** | Die eigene `kaspa:`-Adresse des Spielers, an die das Restguthaben am Ende einer Sitzung geht. Wird vor der Einzahlung angegeben. | Absenderadresse, Payout-Adresse |
+| **Auszahlung** | Die Transaktion am Ende einer Sitzung, die das gesamte Restguthaben an die Rückgabe-Adresse schickt. | Sweep, Withdraw, Rückzahlung |
+| **Bestenliste** | Globale Rangliste der besten Sprint-Ergebnisse. Jeder Eintrag wird vor dem Speichern gegen die Chain geprüft (ADR 0007). | Leaderboard, Highscore-Tabelle |
+| **DAA-Score** | Der fortlaufende Zähler der Kaspa-Blöcke (etwa 10 pro Sekunde). BlockTug misst damit Rundenstart, Rundenende und das Zug-Limit, statt Uhren der Geräte zu verwenden. | Blockhöhe, Timestamp |
+| **Duell-ID** | Zufällige Kennung eines Duells. Steckt im Einladungslink und im Payload der Bereit-Transaktionen (ADR 0011). | Match-ID, Room |
+| **Bestätigt** | Ein Zug ist bestätigt, sobald seine Transaktion in einem Block im BlockDAG steckt (siehe ADR 0002). | angekommen, durch, final |
+| **Blockzeit** | Gemessene Zeit von *gesendet* bis *bestätigt* für einen einzelnen Zug. Wird im Spiel angezeigt. | Latenz, Ping |
+
+## Offene technische Fragen (Spikes auf Testnet-10)
+
+Bevor die UI entsteht, prüfen wir diese Annahmen. Jede kann eine Entscheidung kippen.
+
+1. **Notifications:** Liefern öffentliche Nodes Block-Benachrichtigungen (samt Transaktionen und Payloads) schnell und vollständig genug, um Züge im Block (ADR 0002) und Bereit-Transaktionen (ADR 0011) zu erkennen?
+2. **Zugfolge:** Kann ein Session-Wallet 10 Transaktionen pro Sekunde senden? Variante A: verkettete Transaktionen, die jeweils den unbestätigten Output der vorigen ausgeben. Variante B: die Einzahlung vorab in mehrere UTXOs aufteilen. Bei B die Storage Mass nach KIP-9 beachten.
+3. **Kosten:** Wie hoch ist die tatsächliche Gebühr pro Zug (1 Input, 1 Output, optional Payload) bei 100 Sompi/Gramm seit Toccata? Daraus folgen der Mindestbetrag und die Kostenanzeige.
+4. **Leistung am Handy:** Schafft kaspa-wasm auf einem Mittelklasse-Handy 10 Signaturen pro Sekunde, ohne dass die UI ruckelt (ggf. Web Worker)?
+5. **Uhr:** Wie gleichmäßig entsprechen 300 DAA-Scores etwa 30 Sekunden? Die Anzeige zeigt einen Countdown in Sekunden, die Wertung nutzt DAA-Scores.
+6. **KaspaLinks:** Lässt sich der Claim-Link-Flow per URL vorausfüllen (Betrag, Titel), damit die Duell-Einladung ihn direkt öffnen kann?
+
+Die Testseite für 1–5 liegt in `spike/`.
+
+### Stand nach Code-Lektüre (rusty-kaspa v2.1.0, WASM-SDK v2.1.0), noch nicht im Netz gemessen
+
+- **Kosten (Frage 3):** Ein Zug (1 Input, 1 Output, Payload `BT1:z:…`) hat **1.646 Gramm** Mass. Bei der Mindest-Feerate von 100 Sompi/Gramm kostet er **0,00165 KAS**. Eine volle Runde mit 300 Zügen kostet damit **≈ 0,49 KAS**. Die Mindest-Feerate ist in Node und SDK fest eingebaut. Bei Last kann die Priority-Feerate höher liegen.
+- **Zugfolge (Frage 2):** Der Mempool nimmt verkettete Transaktionen an. In eine Block-Vorlage kommen aber nur Transaktionen, deren Eltern nicht mehr im Mempool sind. Ein Kind kann also frühestens in den Block nach seinem Elternteil. Eine einzelne Kette schafft deshalb höchstens etwa einen Zug pro Block. Wie nah man daran kommt, hängt davon ab, wie schnell Miner neue Vorlagen bauen. Das misst Test 4.
+- **Aufteilen kostet wegen KIP-9:** Jeder Output kostet 10¹² / Betrag (in Sompi) Gramm Storage Mass, das Maximum liegt bei 100.000 Gramm. Aus 2 KAS werden höchstens **4 Spuren** (Gebühr ≈ 0,075 KAS), aus 10 KAS höchstens **9 Spuren** (≈ 0,08 KAS). Ein Zug selbst (1:1) hat praktisch keine Storage Mass.
+- **Notifications (Frage 1):** Der Node hängt an Block-Benachrichtigungen die Verbose Data mit allen Transaktions-IDs an. Ob öffentliche Nodes das vollständig durchreichen, misst Test 1.
+- **SDK-Größe:** Das WASM-Modul wiegt 11,4 MB, gzip 4,5 MB. Für die echte App am Handy ist das ein Ladezeit-Thema.
+- **Testnet:** In v2.1.0 ist Testnet-10 das einzige unterstützte Testnet (es hat Toccata bekommen).
