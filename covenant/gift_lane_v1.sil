@@ -1,0 +1,85 @@
+pragma silverscript ^0.1.0;
+
+// GiftLaneV1: one lane of a KasGames gift round (KasGames ADR 0040).
+//
+// Someone funds a gift: their deposit is split into lanes that all sit in this
+// contract. The gift link carries only the player key. With it, the player can
+// make pulls, and every pull has to put the coin back into this very lane. The
+// only value a pull may take is its fee, at most `maxPullFee`, and never below
+// `floor`: `lane value - floor` is the whole budget the gift may spend.
+// Everything else can only ever go to the sender's address.
+//
+// Paths:
+// - pull:     the player key signs; one input, one output back into this lane,
+//             fee <= maxPullFee, output >= floor.
+// - giveBack: the player key signs (the sender keeps the same key); the whole
+//             coin goes to the sender, fee <= maxReturnFee.
+// - expire:   no key, from DAA score `deadline` on; the whole coin goes to the
+//             sender, fee <= maxReturnFee. Anyone may broadcast it.
+//
+// Like Kaspa Links' escrow, the script commits to one hash of all parameters,
+// so clients can build the address from the compiled template without a
+// compiler: paramsHash = sha256(playerPk ‖ floor ‖ maxPullFee ‖ maxReturnFee ‖
+// deadline ‖ sha256(senderSpk)), integers as 8 bytes little-endian.
+//
+// No deadline on pulls: a "before" check would need the input's DAA score,
+// which is not known yet for a coin whose parent pull is still in the mempool
+// (lanes chain up to three pulls). The budget limits pulls instead.
+contract GiftLaneV1(byte[32] initParams) {
+    byte[32] paramsHash = initParams;
+
+    function params(
+        byte[32] playerPk, byte[8] floor, byte[8] maxPullFee,
+        byte[8] maxReturnFee, byte[8] deadline, byte[32] senderSpkHash
+    ) : byte[32] {
+        return sha256(byte[](playerPk) + byte[](floor) + byte[](maxPullFee)
+            + byte[](maxReturnFee) + byte[](deadline) + byte[](senderSpkHash));
+    }
+
+    entry pull(
+        sig playerSig,
+        byte[32] playerPk, byte[8] floor, byte[8] maxPullFee,
+        byte[8] maxReturnFee, byte[8] deadline, byte[32] senderSpkHash
+    ) {
+        require(paramsHash == params(playerPk, floor, maxPullFee, maxReturnFee, deadline, senderSpkHash));
+        require(tx.inputs.length == 1);
+        require(tx.outputs.length == 1);
+        int value = tx.inputs[this.activeInputIndex].value;
+        int out = tx.outputs[0].value;
+        require(tx.outputs[0].scriptPubKey == tx.inputs[this.activeInputIndex].scriptPubKey);
+        require(out >= value - OpBin2Num(byte[](maxPullFee)));
+        require(out >= OpBin2Num(byte[](floor)));
+        require(checkSig(playerSig, pubkey(playerPk)));
+    }
+
+    entry giveBack(
+        sig playerSig,
+        byte[32] playerPk, byte[8] floor, byte[8] maxPullFee,
+        byte[8] maxReturnFee, byte[8] deadline, byte[32] senderSpkHash,
+        byte[] senderSpk
+    ) {
+        require(paramsHash == params(playerPk, floor, maxPullFee, maxReturnFee, deadline, senderSpkHash));
+        require(sha256(senderSpk) == senderSpkHash);
+        require(tx.inputs.length == 1);
+        require(tx.outputs.length == 1);
+        require(tx.outputs[0].scriptPubKey == senderSpk);
+        require(tx.outputs[0].value >= tx.inputs[this.activeInputIndex].value - OpBin2Num(byte[](maxReturnFee)));
+        require(checkSig(playerSig, pubkey(playerPk)));
+    }
+
+    entry expire(
+        byte[32] playerPk, byte[8] floor, byte[8] maxPullFee,
+        byte[8] maxReturnFee, byte[8] deadline, byte[32] senderSpkHash,
+        byte[] senderSpk
+    ) {
+        require(paramsHash == params(playerPk, floor, maxPullFee, maxReturnFee, deadline, senderSpkHash));
+        int deadlineDaa = OpBin2Num(byte[](deadline));
+        require(deadlineDaa > 0);
+        require(tx.daa >= deadlineDaa);
+        require(sha256(senderSpk) == senderSpkHash);
+        require(tx.inputs.length == 1);
+        require(tx.outputs.length == 1);
+        require(tx.outputs[0].scriptPubKey == senderSpk);
+        require(tx.outputs[0].value >= tx.inputs[this.activeInputIndex].value - OpBin2Num(byte[](maxReturnFee)));
+    }
+}

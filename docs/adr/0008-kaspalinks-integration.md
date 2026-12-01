@@ -1,21 +1,21 @@
-# 0008 – Bewerbung und Anbindung über KaspaLinks
+# 0008 – Promotion and integration through Kaspa Links
 
-- **Status:** Angenommen
-- **Datum:** 2026-11-29
+- **Status:** Accepted
+- **Date:** 2026-11-29
 
-## Kontext
+## Context
 
-BlockTug soll über kaspalinks.com bekannt werden. KaspaLinks ist nicht-custodial und bietet Payment-Links (Tipps, feste Beträge, Spendenziele), Claim-Links und Claim-Drops (KAS per Link verschicken, nicht abgeholt geht es von selbst zurück), On-Chain-Giveaways und einen Telegram-Bot.
+The games are meant to become known through kaspalinks.com. Kaspa Links is non-custodial and offers payment links (tips, fixed amounts, fundraising goals), claim links and claim drops (send KAS by link; if nobody claims them they go back by themselves), on-chain giveaways and a Telegram bot.
 
-## Entscheidung
+## Decision
 
-1. **Verlinkung:** kaspalinks.com verlinkt BlockTug, z. B. mit einem Banner oder einem Bereich „Apps auf Kaspa“. Der Telegram-Bot verweist ebenfalls darauf.
-2. **Claim-Link in der Duell-Einladung:** Wer einen Freund herausfordert, kann ihm optional über einen KaspaLinks-Claim-Link Startguthaben mitschicken (Standard: 10 KAS, also die feste Einzahlung nach ADR 0013). Der Freund holt die KAS auf seine eigene Wallet und zahlt dann ganz normal ein. Nicht abgeholte KAS gehen von selbst an den Absender zurück.
-3. **Tipp-Link im Spiel:** „BlockTug unterstützen“ ist ein KaspaLinks-Payment-Link mit freiem Betrag. Im Spiel selbst gibt es keine Käufe.
-4. **Keine Giveaways** in der ersten Version. Gewinne an Spielergebnisse zu koppeln wäre rechtlich heikel, weil Spielen Gebühren kostet.
+1. **Linking:** kaspalinks.com links to the games, e.g. with a banner or an "Apps on Kaspa" section. The Telegram bot points to them as well. Since ADR 0024: a teaser section on `kaspalinks.com/what-is-kaspa`, where the game is called KasGames.
+2. **Claim link in the duel invite:** whoever challenges a friend can optionally send along starter funds through a Kaspa Links claim link (default: 10 KAS, i.e. the fixed deposit from ADR 0013). The friend claims the KAS to their own wallet and then deposits as usual. Unclaimed KAS go back to the sender by themselves.
+3. **Tip link in the game:** "Support KasGames" is a Kaspa Links payment link with a free amount. There are no purchases in the game itself.
+4. **No giveaways** in the first version. Tying prizes to game results would be legally tricky because playing costs fees.
 
-## Folgen
+## Consequences
 
-- Die Einladungsseite braucht zwei klar getrennte Links: den **Einladungslink** (Duell) und optional den **Claim-Link** (Startguthaben). Sie dürfen in der UI nicht verwechselt werden.
-- BlockTug baut Claim-Links nicht selbst nach, sondern öffnet den KaspaLinks-Flow (vorausgefüllt, wenn möglich).
-- Wer das Startguthaben zuerst auf die eigene Wallet holt, hat einen Schritt mehr. Dafür bleibt die Regel mit der Rückgabe-Adresse (ADR 0004) einfach und sicher. Später ließe sich prüfen, ob man direkt in eine Sitzung einlösen kann.
+- The invite page needs two clearly separated links: the **invite link** (duel) and optionally the **claim link** (starter funds). They must not be confused in the UI.
+- The game does not rebuild claim links itself but opens the Kaspa Links flow (prefilled where possible).
+- Claiming the starter funds to one's own wallet first is one more step. In return, the return address rule (ADR 0004) stays simple and safe. Later we could check whether claiming straight into a session is possible.

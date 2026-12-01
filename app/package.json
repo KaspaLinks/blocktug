@@ -1,0 +1,32 @@
+{
+  "name": "kasgames-app",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "KasGames – Tug of War and Shooting Gallery on Kaspa, every pull and shot a real transaction",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite --port 3400 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "build:mainnet": "tsc --noEmit && VITE_NETWORK=mainnet vite build",
+    "dev:mainnet": "VITE_NETWORK=mainnet vite --mode mainnet --port 3410 --strictPort",
+    "dev:lan": "vite --mode lan --port 3420 --strictPort",
+    "dev:tunnel": "vite --mode tunnel --port 3440 --strictPort",
+    "dev:tunnel-mainnet": "VITE_NETWORK=mainnet vite --mode tunnel-mainnet --port 3450 --strictPort",
+    "preview": "vite preview --port 3401 --strictPort",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "qrcode-generator": "2.0.4",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "@types/three": "0.187.0",
+    "fake-indexeddb": "6.2.8",
+    "typescript": "7.0.2",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
+  }
+}

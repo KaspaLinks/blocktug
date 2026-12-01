@@ -1,18 +1,18 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BlockTug Spike</title>
+<title>KasGames Spike</title>
 <link rel="icon" href="data:,">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https: wss:; img-src 'self' data:; style-src 'self' 'unsafe-inline'">
 <style>
 /*
-  VOICE   sachliches Prüfstand-Werkzeug, kein Spiel
-  IDEA    Messprotokoll eines Labors: jede Karte ist ein Versuch mit Ergebnis
-  PICTURE die Live-Statusleiste (Verbindung, DAA, Guthaben) als Messgerät oben
-  COLOUR  Kaspa-Türkis als Akzent, Tinte auf Weiß bzw. Hellgrau auf Nachtblau
-  LAYOUT  eine Spalte, Karten untereinander, Ergebnisse als Tabellenzeilen
+  VOICE   matter-of-fact test bench, not a game
+  IDEA    a lab's measurement log: every card is an experiment with a result
+  PICTURE the live status bar (connection, DAA, balance) as a gauge at the top
+  COLOUR  Kaspa teal as the accent, ink on white or light grey on night blue
+  LAYOUT  one column, cards stacked, results as table rows
 */
 :root{color-scheme:light dark;--bg:light-dark(#f4f6f7,#0e1417);--card:light-dark(#fff,#162026);--ink:light-dark(#122027,#e4ecef);--mute:light-dark(#5a6a72,#93a5ad);--line:light-dark(#dde4e7,#26343b);--acc:#2a9d8f;--acc2:light-dark(#e6f5f3,#163a36);--bad:#d64545;--ok:#2f9e5f;--warn:#c98a12}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -60,107 +60,107 @@ textarea{width:100%;min-height:160px;font:13px/1.4 ui-monospace,Menlo,Consolas,m
 </head>
 <body>
 <header>
-  <h1>BlockTug Spike <small>Testnet-10 · Prüfstand für die Annahmen aus CONTEXT.md</small></h1>
+  <h1>KasGames Spike <small>Testnet-10 · test bench for the assumptions in CONTEXT.md</small></h1>
   <div class="gauges">
-    <div class="g"><b>Verbindung</b><span id="gConn">–</span></div>
-    <div class="g"><b>DAA-Score</b><span id="gDaa">–</span></div>
-    <div class="g"><b>Guthaben</b><span id="gBal">–</span></div>
-    <div class="g"><b>Offene Züge</b><span id="gPend">0</span></div>
+    <div class="g"><b>Connection</b><span id="gConn">–</span></div>
+    <div class="g"><b>DAA score</b><span id="gDaa">–</span></div>
+    <div class="g"><b>Balance</b><span id="gBal">–</span></div>
+    <div class="g"><b>Open pulls</b><span id="gPend">0</span></div>
   </div>
 </header>
 <main>
-  <div class="warn">Nur Testnet-10. Der Schlüssel liegt unverschlüsselt im Browser. Schick hier keine echten KAS hin.</div>
+  <div class="warn">Testnet-10 only. The key is stored unencrypted in the browser. Do not send real KAS here.</div>
 
   <section class="card" id="c1">
-    <h2>1 · Netz &amp; Blöcke <span class="badge" id="b1">offen</span></h2>
-    <p>Misst 30 Sekunden lang, wie viele Block-Benachrichtigungen ankommen, ob Transaktions-IDs und Payloads mitkommen, und wie gleichmäßig der DAA-Score läuft. Ohne Guthaben möglich.</p>
-    <div class="row"><button id="run1">30-s-Messung starten</button></div>
+    <h2>1 · Network &amp; blocks <span class="badge" id="b1">open</span></h2>
+    <p>Measures for 30 seconds how many block notifications arrive, whether transaction IDs and payloads come along, and how evenly the DAA score runs. Works without a balance.</p>
+    <div class="row"><button id="run1">Start 30 s measurement</button></div>
     <div class="bar"><i id="p1"></i></div>
     <table id="r1"></table>
   </section>
 
   <section class="card" id="c2">
-    <h2>2 · Signieren auf diesem Gerät <span class="badge" id="b2">offen</span></h2>
-    <p>Baut und signiert 100 Züge offline. Für 10 Züge pro Sekunde muss ein Zug deutlich unter 100 ms brauchen. Ohne Guthaben möglich.</p>
-    <div class="row"><button id="run2">100 Züge signieren</button></div>
+    <h2>2 · Signing on this device <span class="badge" id="b2">open</span></h2>
+    <p>Builds and signs 100 pulls offline. For 10 pulls per second a pull has to take well below 100 ms. Works without a balance.</p>
+    <div class="row"><button id="run2">Sign 100 pulls</button></div>
     <table id="r2"></table>
   </section>
 
   <section class="card" id="cw">
-    <h2>Session-Wallet</h2>
+    <h2>Session wallet</h2>
     <div class="wallet">
-      <div id="qr" aria-label="QR-Code der Adresse"></div>
+      <div id="qr" aria-label="QR code of the address"></div>
       <div>
-        <label>Adresse (Testnet-10)</label>
+        <label>Address (Testnet-10)</label>
         <div class="addr" id="addr">–</div>
         <div class="row">
-          <button class="sec" id="copyAddr">Adresse kopieren</button>
-          <button class="sec" id="refresh">Guthaben prüfen</button>
+          <button class="sec" id="copyAddr">Copy address</button>
+          <button class="sec" id="refresh">Check balance</button>
         </div>
-        <p class="note">tKAS gibt es kostenlos im Faucet: <a id="fau1" href="https://faucet-tn10.kaspanet.io/" target="_blank" rel="noopener">faucet-tn10.kaspanet.io</a> oder <a id="fau2" href="https://faucet-testnet.kaspanet.io/" target="_blank" rel="noopener">faucet-testnet.kaspanet.io</a>. Für alle Tests reichen 10 tKAS. <a id="expl" href="https://explorer-tn10.kaspa.org/" target="_blank" rel="noopener">Im Explorer ansehen</a></p>
+        <p class="note">tKAS are free from the faucet: <a id="fau1" href="https://faucet-tn10.kaspanet.io/" target="_blank" rel="noopener">faucet-tn10.kaspanet.io</a> or <a id="fau2" href="https://faucet-testnet.kaspanet.io/" target="_blank" rel="noopener">faucet-testnet.kaspanet.io</a>. 10 tKAS are enough for all tests. <a id="expl" href="https://explorer-tn10.kaspa.org/" target="_blank" rel="noopener">View in the explorer</a></p>
       </div>
     </div>
     <p class="note" id="lastSweep" hidden></p>
-    <details><summary class="note">Schlüssel verwalten</summary>
-      <div class="row" style="margin-top:8px"><button class="sec" id="showKey">Schlüssel anzeigen</button><button class="sec" id="newKey">Neues Wallet</button></div>
+    <details><summary class="note">Manage key</summary>
+      <div class="row" style="margin-top:8px"><button class="sec" id="showKey">Show key</button><button class="sec" id="newKey">New wallet</button></div>
       <div class="addr" id="keyBox" hidden></div>
     </details>
   </section>
 
   <section class="card" id="c3">
-    <h2>3 · Kosten &amp; erster Zug <span class="badge" id="b3">offen</span></h2>
-    <p>Berechnet Mass und Gebühr eines Zugs (1 Input, 1 Output, Payload „BT1:“), fragt die Gebührenschätzung des Nodes ab und sendet einen echten Zug. Gemessen wird die Zeit bis zum Block und bis zur Annahme.</p>
+    <h2>3 · Cost &amp; first pull <span class="badge" id="b3">open</span></h2>
+    <p>Calculates mass and fee of a pull (1 input, 1 output, payload "BT1:"), queries the node's fee estimate and sends a real pull. It measures the time to the block and to acceptance.</p>
     <div class="row">
-      <label for="feeMode">Gebühr</label>
-      <select id="feeMode"><option value="prio">Priorität (empfohlen)</option><option value="min">Minimum</option></select>
-      <button id="run3">Messen + 1 Zug senden</button>
+      <label for="feeMode">Fee</label>
+      <select id="feeMode"><option value="prio">Priority (recommended)</option><option value="min">Minimum</option></select>
+      <button id="run3">Measure + send 1 pull</button>
     </div>
     <table id="r3"></table>
   </section>
 
   <section class="card" id="c4">
-    <h2>4 · Zugfolge A: eine Kette <span class="badge" id="b4">offen</span></h2>
-    <p>Sendet 10 Züge so schnell wie möglich hintereinander. Jeder gibt den noch unbestätigten Output des vorigen aus. Zeigt, wie lange ein Kettenglied braucht.</p>
-    <div class="row"><button id="run4">10 Züge als Kette</button></div>
+    <h2>4 · Pull sequence A: one chain <span class="badge" id="b4">open</span></h2>
+    <p>Sends 10 pulls one after another as fast as possible. Each spends the still unconfirmed output of the previous one. Shows how long one link of the chain takes.</p>
+    <div class="row"><button id="run4">10 pulls as a chain</button></div>
     <table id="r4"></table>
   </section>
 
   <section class="card" id="c5">
-    <h2>5 · Zugfolge B: parallele Spuren <span class="badge" id="b5">offen</span></h2>
-    <p>Teilt das Guthaben in mehrere UTXOs („Spuren“) auf und feuert dann 10 Sekunden lang 10 Züge pro Sekunde. Gezählt wird nach ADR 0012: jeder bestätigte Zug mit 2 s Nachlauf, höchstens 10 pro Sekunde Burst-Dauer.</p>
+    <h2>5 · Pull sequence B: parallel lanes <span class="badge" id="b5">open</span></h2>
+    <p>Splits the balance into several UTXOs ("lanes") and then fires 10 pulls per second for 10 seconds. Counted per ADR 0012: every confirmed pull with a 2 s grace period, at most 10 per second of burst duration.</p>
     <div class="row">
-      <label for="maxLanes">Spuren</label>
-      <select id="maxLanes"><option value="4" selected>4 (wie 2 KAS Einzahlung)</option><option value="9">9 (wie 10 KAS Einzahlung)</option><option value="40">so viele wie möglich</option></select>
-      <button id="split">Aufteilen</button>
-      <button class="sec" id="double">Spuren verdoppeln</button>
+      <label for="maxLanes">Lanes</label>
+      <select id="maxLanes"><option value="4" selected>4 (like a 2 KAS deposit)</option><option value="9">9 (like a 10 KAS deposit)</option><option value="40">as many as possible</option></select>
+      <button id="split">Split</button>
+      <button class="sec" id="double">Double the lanes</button>
     </div>
     <div class="row" style="margin-top:8px">
-      <label for="depth">Kettentiefe pro Spur</label>
+      <label for="depth">Chain depth per lane</label>
       <select id="depth"><option>1</option><option selected>2</option><option>3</option></select>
-      <button id="run5">10-s-Burst</button>
+      <button id="run5">10 s burst</button>
     </div>
     <div class="bar"><i id="p5"></i></div>
     <table id="r5"></table>
   </section>
 
   <section class="card" id="c6">
-    <h2>6 · Auszahlung <span class="badge" id="b6">offen</span></h2>
-    <p>Schickt das gesamte Guthaben an eine Rückgabe-Adresse (ADR 0004). Am besten deine eigene Testnet-Adresse, z. B. aus KasWare im Testnet-Modus.</p>
-    <label for="ret">Rückgabe-Adresse (kaspatest:…)</label>
+    <h2>6 · Payout <span class="badge" id="b6">open</span></h2>
+    <p>Sends the entire balance to a return address (ADR 0004). Ideally your own testnet address, e.g. from KasWare in testnet mode.</p>
+    <label for="ret">Return address (kaspatest:…)</label>
     <input id="ret" autocomplete="off" spellcheck="false" placeholder="kaspatest:q…">
-    <div class="row" style="margin-top:8px"><button id="run6">Alles auszahlen</button></div>
+    <div class="row" style="margin-top:8px"><button id="run6">Pay out everything</button></div>
     <table id="r6"></table>
   </section>
 
   <section class="card">
-    <h2>Bericht</h2>
-    <p>Enthält alle Messwerte, aber keinen Schlüssel. Kopieren und im Chat einfügen.</p>
-    <div class="row"><button id="copyRep">Bericht kopieren</button><span class="note" id="copyMsg"></span></div>
+    <h2>Report</h2>
+    <p>Contains all measurements but no key. Copy it and paste it into the chat.</p>
+    <div class="row"><button id="copyRep">Copy report</button><span class="note" id="copyMsg"></span></div>
     <textarea id="report" readonly></textarea>
   </section>
 
   <section class="card">
-    <h2>Protokoll</h2>
+    <h2>Log</h2>
     <div id="log"></div>
     <p class="note" id="ver"></p>
   </section>

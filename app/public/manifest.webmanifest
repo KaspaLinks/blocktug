@@ -1,0 +1,15 @@
+{
+  "name": "KasGames",
+  "short_name": "KasGames",
+  "description": "Tug of War and a Shooting Gallery on Kaspa: every pull and every shot is a real transaction.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#0b1215",
+  "theme_color": "#0b1215",
+  "icons": [
+    { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

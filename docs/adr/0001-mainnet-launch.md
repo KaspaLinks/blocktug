@@ -1,20 +1,20 @@
-# 0001 – Öffentlicher Start auf Mainnet, Entwicklung auf Testnet-10
+# 0001 – Public launch on mainnet, development on Testnet-10
 
-- **Status:** Angenommen
-- **Datum:** 2026-11-29
+- **Status:** Accepted; deviated from for the first test in ADR 0019
+- **Date:** 2026-11-29
 
-## Kontext
+## Context
 
-BlockTug soll zeigen, wie schnell Kaspa ist. Das wirkt nur mit echten KAS glaubwürdig. Gleichzeitig muss die Transaktionslogik getestet werden, ohne echtes Geld zu riskieren. Testnet-10 läuft wie Mainnet mit 10 BPS, und tKAS gibt es kostenlos aus dem Faucet.
+The games are meant to show how fast Kaspa is. That is only credible with real KAS. At the same time, the transaction logic has to be tested without risking real money. Testnet-10 runs at 10 BPS like mainnet, and tKAS are free from the faucet.
 
-## Entscheidung
+## Decision
 
-- Entwickelt und getestet wird auf **Testnet-10**.
-- Die erste öffentliche Version läuft auf **Mainnet** mit echten KAS.
-- Spieler können das Netz nicht umschalten. Testnet nutzt nur das Entwicklerteam (eigener Build bzw. Konfiguration).
+- Development and testing happen on **Testnet-10**.
+- The first public version runs on **mainnet** with real KAS.
+- Players cannot switch networks. Only the developers use testnet (separate build or configuration).
 
-## Folgen
+## Consequences
 
-- Vor dem Launch braucht es einen Testlauf auf Testnet-10 mit realistischer Last (mehrere Duelle gleichzeitig).
-- Fehler im Session-Wallet kosten auf Mainnet echtes Geld. Deshalb braucht die Auszahlung am Ende einer Sitzung besondere Sorgfalt (eigene Entscheidung).
-- Die Kosten pro Runde sollen im Spiel sichtbar sein, damit niemand überrascht wird.
+- Before launch there needs to be a test run on Testnet-10 under realistic load (several duels at once).
+- Bugs in the session wallet cost real money on mainnet. The payout at the end of a session therefore needs special care (separate decision).
+- The cost per round should be visible in the game so nobody is surprised.

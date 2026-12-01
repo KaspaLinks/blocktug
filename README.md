@@ -1,11 +1,19 @@
-# BlockTug
+# KasGames
 
-Ein Tauzieh-Spiel auf Kaspa: Jeder Zug ist eine echte Transaktion. BlockTug soll zeigen, wie schnell Kaspa ist (10 Blöcke pro Sekunde). Es ist ein Projekt aus dem Umfeld von [Kaspa Links](https://kaspalinks.com).
+Play **Tug of War**, **Shooting Gallery**, and **Reflex** on [KasGames](https://kasgames.kaspalinks.com/). Every valid move sends a Kaspa Mainnet transaction. At the end of a round, you can see your result, global rank, and the transactions the network accepted.
 
-**Status:** Konzept steht, technische Prüfung auf Testnet-10 läuft. Noch nicht spielbar.
+## Play
 
-- [`CONTEXT.md`](CONTEXT.md): Spielregeln, Glossar, offene technische Fragen
-- [`docs/adr/`](docs/adr/README.md): Architekturentscheidungen
-- [`spike/`](spike/README.md): Testseite für Testnet-10 ([live](https://kaspalinks.github.io/blocktug/spike/), sobald GitHub Pages aktiv ist)
+Choose a nickname and a Kaspa return address, then deposit 10 KAS into a temporary session wallet. The app splits the deposit into lanes so it can submit moves in parallel. Each move costs a network fee. Select **End and pay out** to return the remaining balance to your wallet.
 
-Lizenz: MIT (siehe `LICENSE`). Fremdkomponenten in `spike/` behalten ihre eigenen Lizenzen.
+Session key material stays encrypted in the browser between visits. Reopen KasGames in the same browser to resume your session.
+
+- [Global leaderboards](https://kasgames.kaspalinks.com/leaderboards/) show a separate ranking for each game.
+- [Browser demo](https://kasgames.kaspalinks.com/?demo) runs with a simulated balance.
+- [App setup](app/README.md) covers local development and production builds.
+- [Game rules and glossary](CONTEXT.md) and [architecture decisions](docs/adr/README.md) document how the games work.
+- [Gift round covenant](covenant/README.md) describes the SilverScript contract.
+
+KasGames is an independent open-source project from the Kaspa Links family. [Kaspa Links](https://kaspalinks.com)
+
+KasGames is distributed under the [MIT license](LICENSE). Third-party components retain their own licenses.
