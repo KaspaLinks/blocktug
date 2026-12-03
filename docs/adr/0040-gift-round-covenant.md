@@ -5,7 +5,7 @@
 
 ## Context
 
-The maintainer wants to share a link with which someone can play once, without a wallet, and then has to deposit their own KAS. A plain link with a session key (like a claim link) would let whoever holds it withdraw all 10 KAS. Kaspa Links already runs covenants on mainnet (claim links with a keyless return, escrow), written in SilverScript and tested with the consensus engine.
+A gift link allows someone to play one round without a wallet. Further rounds require their own deposit. A plain link with a session key would let anyone with the link withdraw all 10 KAS. Kaspa Links already runs claim and escrow covenants on Mainnet. The covenants are written in SilverScript and tested with the consensus engine.
 
 Constraints found along the way:
 
@@ -23,8 +23,8 @@ Constraints found along the way:
 - **Deadline:** 7 days. After that anyone may return the lanes: the giver's browser does it on its next visit, a friend opening an expired link does it too.
 - **Link:** `#gift=` plus base64url JSON with the player key, the sender's address and name and the terms. The fragment never reaches a server. The app takes it out of the address bar at once and keeps it in `sessionStorage` for this tab, so a reload during the round still finds it.
 - **Player key:** derived from the funding session's key (`sha256("kasgames:gift-player:v1:…" ‖ session key)`), so the giver's browser can rebuild the link and take the gift back without storing a second secret.
-- **Flow:** the friend sees "<name> gifted you a round", may enter a name for the local leaderboard, plays one round, and right after it the app gives every lane back to the giver. Then it offers "Play with your own KAS" and a wallet link.
-- **Preview switch:** "Gift a round" on the home page only shows with `?gifts=1` (stored in the browser) until the mainnet canary has passed. Gift links work for everyone.
+- **Flow:** the friend sees "<name> gifted you a round", may enter a name for the local leaderboard, plays one round of any of the three games (Reflex since 2026-12-01, ADR 0041), and right after it the app gives every lane back to the giver. Then it offers "Play with your own KAS" and a wallet link.
+- **Preview switch:** "Gift a round" on the home page only showed with `?gifts=1` (stored in the browser) until the mainnet canary had passed. Gift links work for everyone. Since 2026-12-03 "Gift a round" shows for everyone, on the home page and during a session; the switch is gone. On Mainnet the giveBack path is confirmed; a played gift round was not yet confirmed at that time.
 - **Checks before real money:** 24 engine tests (valid paths, theft attempts, budget, fee caps, forged parameters and senders), byte vectors from the compiler for the TypeScript builder, and app-signed transactions verified by the consensus engine.
 
 ## Consequences

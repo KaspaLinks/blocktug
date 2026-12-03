@@ -20,6 +20,9 @@ describe('leaderboards page', () => {
   it('links from the home page without embedding the leaderboards', () => {
     const markup = homeView(new Game({ storageNetwork }));
     expect(markup).toContain('href="./leaderboards/">Leaderboards</a>');
+    // Gifts are open to everyone, no preview switch (ADR 0040)
+    expect(markup).toContain('data-action="gift-start">Gift a round</button>');
+    expect(markup).toContain('Tug of War, Shooting Gallery, Reflex or Block Hunt');
     expect(markup).not.toContain('gallery-board-title');
     expect(markup).not.toContain('tug-board-title');
   });
@@ -29,7 +32,8 @@ describe('leaderboards page', () => {
     expect(markup).toContain('id="gallery-board-title">Shooting Gallery</h2>');
     expect(markup).toContain('id="tug-board-title">Tug of War</h2>');
     expect(markup).toContain('id="reflex-board-title">Reflex</h2>');
-    expect(markup.match(/No scores yet\./g)).toHaveLength(3);
+    expect(markup).toContain('id="blockhunt-board-title">Block Hunt</h2>');
+    expect(markup.match(/No scores yet\./g)).toHaveLength(4);
   });
 
   it('ranks Reflex by the lowest average in this browser', () => {
@@ -44,6 +48,7 @@ describe('leaderboards page', () => {
 
   it('reads the game of the leaderboards page from the address', () => {
     expect(boardGameOf('reflex')).toBe('reflex');
+    expect(boardGameOf('blockhunt')).toBe('blockhunt');
     expect(boardGameOf('tug')).toBe('tug');
     expect(boardGameOf('gallery')).toBe('gallery');
     expect(boardGameOf('anything')).toBe('gallery');

@@ -31,11 +31,12 @@ import {
   type StoredSession,
 } from '../wallet/keyStore';
 import { SessionWallet, generatePrivateKeyHex, sumAmounts, type Utxo } from '../wallet/sessionWallet';
+import { scoreBlockHunt, type BlockHuntScore } from './blockHunt';
 import { scoreGallery, type GalleryScore } from './gallery';
 import { fetchRoundRank, newRoundRanking, reportMainnetRound, reportReflexRound, type RoundRankState } from './communityStats';
 import { LanePool } from './lanes';
-import { GALLERY_BOARD, loadBoard, recordBoard, REFLEX_BOARD, TUG_BOARD, type BoardEntry, type GalleryEntry, type ReflexEntry, type TugEntry } from './localBoard';
-import { ReflexRound, type ReflexResult } from './reflexRound';
+import { BLOCKHUNT_BOARD, GALLERY_BOARD, loadBoard, recordBoard, REFLEX_BOARD, TUG_BOARD, type BlockHuntEntry, type BoardEntry, type GalleryEntry, type ReflexEntry, type TugEntry } from './localBoard';
+import { ReflexRound, type ReflexResult, type ReflexTiming } from './reflexRound';
 import {
   claimLegacyBests,
   loadGalleryBest,
@@ -104,7 +105,7 @@ export interface Notice {
 }
 
 /** Tug of War against the personal best, or the Shooting Gallery (ADR 0020). Both use the same session and the same lanes. */
-export type RoundMode = 'sprint' | 'gallery';
+export type RoundMode = 'sprint' | 'gallery' | 'blockhunt';
 
 /** A round's entry in the browser leaderboard and comparison with the name's personal best (ADR 0023) */
 export interface BoardOutcome<T extends BoardEntry> {
@@ -122,6 +123,10 @@ export interface GalleryOutcome extends BoardOutcome<GalleryEntry> {
   score: GalleryScore;
 }
 
+export interface BlockHuntOutcome extends BoardOutcome<BlockHuntEntry> {
+  score: BlockHuntScore;
+}
+
 export interface LastResult extends SprintResult {
   mode: RoundMode;
   /** Player name the round ran under */
@@ -134,6 +139,8 @@ export interface LastResult extends SprintResult {
   gallery?: GalleryOutcome;
   /** Tug of War only */
   tug?: BoardOutcome<TugEntry>;
+  /** Block Hunt only (ADR 0042) */
+  hunt?: BlockHuntOutcome;
   leaderboardRank?: RoundRankState;
 }
 
@@ -171,6 +178,8 @@ export interface GameOptions {
   storageNetwork?: string;
   /** Demo only: credits play money to the session wallet. */
   fund?: (address: string, sompi: bigint) => void;
+  /** Tests only: shorter waits in a Reflex round */
+  reflexTiming?: ReflexTiming;
 }
 
 export class Game {
@@ -204,11 +213,14 @@ export class Game {
   busy = false;
   /** The next session funds a gift instead of the player's own rounds (ADR 0040) */
   giftDraft = false;
-  /** Shows "Gift a round" on the home page (preview switch, ADR 0040) */
-  giftsEnabled = false;
+  /** Shows "Gift a round" on the home page and during a session (ADR 0040; for everyone since 2026-12-03) */
+  giftsEnabled = true;
   /** Shows the Reflex game in the game choice (ADR 0041) */
   reflexEnabled = true;
+  /** Shows Block Hunt in the game choice (ADR 0042; for everyone since 2026-12-03) */
+  blockHuntEnabled = true;
   reflex: ReflexRound | null = null;
+  private readonly reflexTiming: ReflexTiming | undefined;
   lastReflex: ReflexOutcome | null = null;
   /** Link of the gift that was just set up */
   giftLink: string | null = null;
@@ -230,6 +242,7 @@ export class Game {
     this.chain = options.chain ?? new ChainWatcher();
     this.storageNetwork = options.storageNetwork ?? NETWORK;
     this.fund = options.fund;
+    this.reflexTiming = options.reflexTiming;
     this.demo = options.fund !== undefined;
     this.playerName = loadLastName();
     if (this.playerName) claimLegacyBests(this.playerName, this.storageNetwork);
@@ -802,12 +815,25 @@ export class Game {
     const name = this.playerName;
     const net = this.storageNetwork;
     if (this.giftPlay) this.giftPlay.state = 'played';
-    const ranking = IS_MAINNET && !this.demo ? newRoundRanking(mode, name || 'Guest') : undefined;
+    const ranked = IS_MAINNET && !this.demo;
+    const ranking = ranked ? newRoundRanking(mode, name || 'Guest') : undefined;
     const round = new SprintRound(this.chain, builder, this.lanes, this.pullFee, ranking?.commitment);
     this.round = round;
     this.show({ kind: 'round' });
     const result = await round.done;
-    if (mode === 'gallery') {
+    if (mode === 'blockhunt') {
+      const score = scoreBlockHunt(result.pulls, result.window);
+      const previousBest = this.blockHuntBest(name);
+      let hunt: BlockHuntOutcome;
+      if (result.interrupted || score.points <= 0) {
+        hunt = { rank: null, isNewBest: false, previousBest, top: this.blockHuntTop(), entry: null, score };
+      } else {
+        const entry: BlockHuntEntry = { name, points: score.points, hits: score.hits, golden: score.golden, at: Date.now() };
+        const recorded = recordBoard(BLOCKHUNT_BOARD, entry, net);
+        hunt = { ...recorded, isNewBest: previousBest === null || score.points > previousBest, previousBest, entry, score };
+      }
+      this.lastResult = { ...result, mode, playerName: name, isNewBest: hunt.isNewBest, previousBest: this.best, hunt };
+    } else if (mode === 'gallery') {
       const score = scoreGallery(result.pulls, result.window);
       let outcome: GalleryOutcome;
       // Aborted rounds and rounds without points do not go onto the leaderboard
@@ -834,7 +860,7 @@ export class Game {
       this.best = loadPersonalBest(name, net);
       this.lastResult = { ...result, mode, playerName: name, isNewBest, previousBest: previous, tug };
     }
-    const rankRequest = !this.demo ? reportMainnetRound(this.lastResult, builder.address, ranking) : undefined;
+    const rankRequest = ranked ? reportMainnetRound(this.lastResult, builder.address, ranking) : undefined;
     if (rankRequest) {
       this.lastResult.leaderboardRank = 'checking';
       void this.updateRoundRank(this.lastResult, rankRequest);
@@ -871,6 +897,17 @@ export class Game {
 
   // ---------- Reflex (ADR 0041) ----------
 
+  /** Block Hunt leaderboard in this browser, best first (ADR 0042) */
+  blockHuntTop(): BlockHuntEntry[] {
+    return loadBoard(BLOCKHUNT_BOARD, this.storageNetwork);
+  }
+
+  /** Block Hunt personal best of a name in this browser, null without a round */
+  blockHuntBest(name = this.playerName): number | null {
+    const own = this.blockHuntTop().filter((e) => e.name === name).map((e) => e.points);
+    return own.length ? Math.max(...own) : null;
+  }
+
   reflexTop(): ReflexEntry[] {
     return loadBoard(REFLEX_BOARD, this.storageNetwork);
   }
@@ -882,8 +919,9 @@ export class Game {
   }
 
   async startReflex(): Promise<void> {
-    const wallet = this.wallet;
-    if (!wallet || !this.lanes || this.round || this.reflex || this.busy || this.giftPlay) return;
+    // A gift link plays from the gift lanes, like the other games (ADR 0040, 0041)
+    const builder = this.giftPlay?.wallet ?? this.wallet;
+    if (!builder || !this.lanes || this.round || this.reflex || this.busy || this.playAfterGift) return;
     await this.settlePromise;
     if (!this.canPlayAnotherRound) {
       this.say('info', 'The balance is too low for another round. End the session and the rest goes back to you.');
@@ -894,12 +932,13 @@ export class Game {
     const net = this.storageNetwork;
     // Ranked on Mainnet like the other games (ADR 0041): the taps commit to the nickname
     const ranking = IS_MAINNET && !this.demo ? newRoundRanking('reflex', name || 'Guest') : undefined;
+    if (this.giftPlay) this.giftPlay.state = 'played';
     const startDaa = this.chain.daa;
-    const reflex = new ReflexRound(this.chain, wallet, this.lanes, this.pullFee, Math.random, undefined, ranking?.commitment);
+    const reflex = new ReflexRound(this.chain, builder, this.lanes, this.pullFee, Math.random, this.reflexTiming, ranking?.commitment);
     this.reflex = reflex;
     this.show({ kind: 'reflex' });
     const result = await reflex.done;
-    const rankRequest = !this.demo ? reportReflexRound(result, startDaa, wallet.address, ranking) : undefined;
+    const rankRequest = !this.demo ? reportReflexRound(result, startDaa, builder.address, ranking) : undefined;
     const previousBest = this.reflexBest(name);
     const valid = result.tries.some((t) => t.reactionMs !== null);
     let board: BoardOutcome<ReflexEntry>;
@@ -917,13 +956,15 @@ export class Game {
     }
     this.reflex = null;
     this.settlePromise = this.settleAfterReflex();
+    // A gift plays one round; then everything left goes back to the giver (ADR 0040)
+    if (this.giftPlay) this.settlePromise = this.settlePromise.then(() => this.returnGift());
     this.show({ kind: 'reflexResult' });
   }
 
   /** After a Reflex round: read the lanes fresh once the last taps are in the UTXO set. */
   private async settleAfterReflex(): Promise<void> {
-    const wallet = this.wallet;
-    if (!wallet || !this.lanes) return;
+    const address = this.giftPlay?.wallet.address ?? this.wallet?.address;
+    if (!address || !this.lanes) return;
     this.settling = true;
     this.changed();
     try {
@@ -931,7 +972,7 @@ export class Game {
       const deadline = performance.now() + 15_000;
       let utxos: Utxo[] = [];
       for (;;) {
-        utxos = await this.chain.getUtxos(wallet.address);
+        utxos = await this.chain.getUtxos(address);
         const have = new Set(utxos.map((u) => `${u.txId}:${u.index}`));
         if (expected.every((k) => have.has(k)) || performance.now() > deadline) break;
         await sleep(1000);

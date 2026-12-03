@@ -45,3 +45,5 @@ Every decision lives in its own file. Summary:
 | [0039](0039-public-launch.md) | Public launch: no password, entry points on Kaspa Links, share card after the round, link preview, SECURITY.md | Accepted |
 | [0040](0040-gift-round-covenant.md) | Gift a round: the giver's 10 KAS sit in a covenant, the link can play one round, the rest goes back (keyless after 7 days) | Accepted |
 | [0041](0041-reflex-prototype.md) | Reflex: ten tries, every valid tap is a transaction with its reaction in the payload; average reaction with 1 s penalties; public leaderboard and CSV like the other games | Accepted |
+| [0042](0042-block-hunt-prototype.md) | Block Hunt: every Kaspa block flies by as a target; a block 1, a block with an own hit 3, golden block (`00…`) 10 points; payload `kasgames:bh:`/`bo:<4 hex>`; public leaderboard like the other games | Accepted |
+| [0043](0043-game-intros.md) | Game intros: four short steps with drawings before the first round of each game, then a short summary with "How it works" | Accepted |

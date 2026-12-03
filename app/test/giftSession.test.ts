@@ -8,7 +8,8 @@ import { DemoChain } from '../src/dev/demoChain';
 import { Game } from '../src/game/game';
 import { GIFT_PULLS_PER_LANE, parseGiftFragment } from '../src/gift/gift';
 import { sleep } from '../src/lib/format';
-import { depositView, giftCreatedView, readyView, resultView, returnAddressView } from '../src/ui/views';
+import { REFLEX_TRIES } from '../src/game/reflexRound';
+import { depositView, giftCreatedView, giftView, readyView, reflexResultView, resultView, returnAddressView } from '../src/ui/views';
 import { listStoredSessions } from '../src/wallet/keyStore';
 import { SessionWallet, generatePrivateKeyHex, sumAmounts } from '../src/wallet/sessionWallet';
 import { loadSdkForTests } from './sdk';
@@ -209,6 +210,57 @@ describe('Gift round', () => {
     await again.boot();
     await again.openGift(data!);
     expect(again.giftPlay?.state).toBe('empty');
+  });
+
+  it('lets a friend play Reflex from the link and sends the rest back to the giver', { timeout: 60_000 }, async () => {
+    chain = new DemoChain(FAST);
+    const c = chain;
+    c.start();
+    const giver = new Game({ chain: c, storageNetwork: 'gift-giver-reflex', fund: (address, sompi) => c.fund(address, sompi) });
+    await giver.boot();
+    giver.goToReturnAddress(true);
+    const giverWallet = new SessionWallet(generatePrivateKeyHex()).address;
+    await giver.confirmReturnAddress(giverWallet, 'Giver');
+    giver.demoDeposit();
+    await until(() => giver.view.kind === 'giftCreated', 15_000, 'gift set up');
+    await until(() => giver.openGifts.length > 0, 5000, 'open gift listed');
+    const laneAddress = giver.openGifts[0]!.session.gift!.laneAddress!;
+    const funded = sumAmounts(await c.getUtxos(laneAddress));
+
+    const friend = new Game({
+      chain: c,
+      storageNetwork: 'gift-friend-reflex',
+      reflexTiming: { delayMs: [20, 40], maxWaitMs: 400, pauseMs: 15, skipAfterMs: 5, settleMs: 3000 },
+    });
+    await friend.boot();
+    await friend.openGift(parseGiftFragment(new URL(giver.giftLink!).hash)!);
+    expect(friend.giftPlay?.state).toBe('ready');
+    // All four games are offered with a gift
+    expect(giftView(friend)).toContain('data-mode="reflex"');
+    expect(giftView(friend)).toContain('data-mode="blockhunt"');
+
+    const done = friend.startReflex();
+    const tapper = setInterval(() => {
+      const r = friend.reflex;
+      if (r?.phase === 'go') r.input(r.signalAt + 150);
+    }, 5);
+    await done;
+    clearInterval(tapper);
+    expect(friend.view.kind).toBe('reflexResult');
+    expect(friend.lastReflex!.transactions).toBe(REFLEX_TRIES);
+    expect(friend.lastReflex!.tries.every((t) => t.error === null)).toBe(true);
+    // One round only: no "Play again", the gift goes back instead
+    expect(friend.canPlayAnotherRound).toBe(false);
+    expect(reflexResultView(friend)).not.toContain('data-action="reflex-start"');
+
+    await until(() => friend.giftPlay?.state === 'returned', 20_000, 'rest sent back');
+    await sleep(200);
+    expect(await c.getUtxos(laneAddress)).toHaveLength(0);
+    const back = sumAmounts(await c.getUtxos(giverWallet));
+    expect(back).toBe(friend.giftPlay!.returned);
+    // Ten taps cost far less than a round of the other games
+    expect(funded - back).toBeLessThan(BigInt(REFLEX_TRIES) * friend.pullFee + 5_000_000n);
+    expect(reflexResultView(friend)).toContain('went back to Giver');
   });
 
   it('lets the giver take an unplayed gift back', { timeout: 30_000 }, async () => {

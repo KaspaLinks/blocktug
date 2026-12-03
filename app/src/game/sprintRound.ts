@@ -1,6 +1,7 @@
 // One sprint round: countdown, a round of 300 DAA scores, 20 DAA scores of grace period, then scoring (ADR 0012).
 // The clock is the DAA score, not the device's clock.
-import { COUNTDOWN_DAA, MAX_PULLS_PER_ROUND, MIN_PULL_INTERVAL_MS, SETTLE_DAA, SPRINT_PULL_PAYLOAD, shotPayload } from '../config';
+import { COUNTDOWN_DAA, MAX_PULLS_PER_ROUND, MIN_PULL_INTERVAL_MS, SETTLE_DAA, SPRINT_PULL_PAYLOAD, blockHuntPayload, shotPayload } from '../config';
+import type { HuntKind } from './blockHunt';
 import { errorText, percentile } from '../lib/format';
 import type { BlockNotice, Chain, UtxoNotice } from '../chain/chainWatcher';
 import { LaneExhaustedError, type PullBuilder } from '../wallet/sessionWallet';
@@ -21,6 +22,9 @@ export interface Shot {
   y: number;
   /** Game time at the click, seconds */
   t: number;
+  /** Block Hunt (ADR 0042): the block that was hit; a shot with `hunt` or `huntMiss` goes out as `kasgames:bh:…` */
+  hunt?: { hash: string; kind: HuntKind };
+  huntMiss?: true;
 }
 
 export interface PullRecord extends PullTrace {
@@ -48,6 +52,8 @@ export interface SprintResult {
   presses: number;
   /** performance.now() at the start of the round, null if the round never ran */
   startedAt: number | null;
+  /** Blocks the node reported while the round ran (Block Hunt shows them as targets) */
+  blocksSeen?: number;
 }
 
 export type InputResult = 'sent' | 'queued' | 'ignored' | 'full';
@@ -82,6 +88,7 @@ export class SprintRound {
   private confirmed = 0;
   private failed = 0;
   private blockSeq = 0;
+  private blocksInRound = 0;
   private lastDaaAt = performance.now();
   private displayedSeconds = Number.POSITIVE_INFINITY;
   private readonly offs: (() => void)[] = [];
@@ -168,7 +175,7 @@ export class SprintRound {
   private send(lane: Lane, shot?: Shot): void {
     let built;
     try {
-      const payload = shot ? shotPayload(shot.points) : SPRINT_PULL_PAYLOAD;
+      const payload = shot?.hunt ? blockHuntPayload(shot.hunt.hash, shot.hunt.kind === 'own') : shot?.huntMiss ? blockHuntPayload(null) : shot ? shotPayload(shot.points) : SPRINT_PULL_PAYLOAD;
       built = this.wallet.buildPull(lane.tip, this.fee, this.commitment ? `${payload}:${this.commitment}` : payload);
     } catch (err) {
       // Balance used up or an unexpected error: the lane rests until the next round
@@ -240,6 +247,7 @@ export class SprintRound {
       const rec = this.byTxId.get(id);
       if (rec && this.confirm(rec, b.daaScore, b.receivedAt, b.hash)) mine++;
     }
+    if (this.phase === 'running') this.blocksInRound++;
     this.recentBlocks.push({ seq: this.blockSeq++, receivedAt: b.receivedAt, mine });
     if (this.recentBlocks.length > RECENT_BLOCKS) this.recentBlocks.shift();
     if (mine) this.pump();
@@ -288,6 +296,7 @@ export class SprintRound {
       pulls: this.pulls.map((p) => ({ ...p })),
       presses: this.presses,
       startedAt: this.startedAt,
+      blocksSeen: this.blocksInRound,
     });
   }
 

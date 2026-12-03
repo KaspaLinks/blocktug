@@ -1,6 +1,6 @@
 # KasGames app
 
-Static web app (Vite + TypeScript) with Tug of War, the Shooting Gallery (ADR 0024) and Reflex (ADR 0041). Runs on **Testnet-10** by default.
+Static web app (Vite + TypeScript) with Tug of War, Shooting Gallery (ADR 0024), Reflex (ADR 0041), and Block Hunt (ADR 0042). Runs on **Testnet-10** by default.
 
 ```bash
 npm ci

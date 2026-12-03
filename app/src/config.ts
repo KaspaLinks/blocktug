@@ -69,6 +69,15 @@ export const SPRINT_PULL_PAYLOAD = `${KASGAMES_PAYLOAD_PREFIX}tug`;
 export function shotPayload(points: number): string {
   return `${KASGAMES_PAYLOAD_PREFIX}shot:${String(Math.max(0, Math.min(99, Math.round(points)))).padStart(2, '0')}`;
 }
+/**
+ * Block Hunt (ADR 0042): a shot carries the first four hex characters of the target's block hash,
+ * `kasgames:bh:a3f9`, or `kasgames:bh:miss`. A hit on a block that carries one of your own hits is
+ * `kasgames:bo:a3f9`. All are as long as `kasgames:shot:99`, so the fee stays the same.
+ */
+export function blockHuntPayload(hash: string | null, own = false): string {
+  const valid = hash !== null && /^[0-9a-f]{4}/i.test(hash);
+  return `${KASGAMES_PAYLOAD_PREFIX}${valid && own ? 'bo' : 'bh'}:${valid ? hash.slice(0, 4).toLowerCase() : 'miss'}`;
+}
 /** Reflex (ADR 0041): a tap carries its reaction time in ms, capped at 999: `kasgames:rx:243`. */
 export function reflexPayload(reactionMs: number): string {
   return `${KASGAMES_PAYLOAD_PREFIX}rx:${String(Math.max(0, Math.min(999, Math.round(reactionMs)))).padStart(3, '0')}`;

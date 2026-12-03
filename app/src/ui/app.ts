@@ -5,12 +5,13 @@ import type { Game } from '../game/game';
 import { fetchCommunityStats, type CommunityStats, type RoundRankState } from '../game/communityStats';
 import { buildPullLog, pullLogCsv, reflexLogCsv } from '../game/pullLog';
 import { GalleryView, loadFullscreenPref, requestNativeFullscreen } from './galleryView';
-import { reflexGuide, roundGuide } from './roundIntro';
 import { renderPublicLeaderboards } from './leaderboards';
 import { ReflexView } from './reflexView';
+import { BlockHuntView } from './blockHuntView';
+import { gameIntro, loadIntroSeen, saveIntroSeen, type IntroGame } from './gameIntro';
 import { shareInputFor, shareResult } from './shareCard';
 import { RoundView, preloadScene } from './roundView';
-import { blockedView, boardsDialog, bootView, depositView, doneView, giftCreatedView, giftView, homeView, readyView, recoveryPendingView, reflexResultView, resultView, returnAddressView, roundRankText } from './views';
+import { blockedView, boardsDialog, bootView, communityStatsView, depositView, doneView, giftCreatedView, giftView, homeView, readyView, recoveryPendingView, reflexResultView, resultView, returnAddressView, roundRankText } from './views';
 
 const VERSION = '0.1.0';
 /** Same breakpoint as the two-column result in styles.css. */
@@ -40,7 +41,7 @@ function shell(game: Game): string {
     <dialog class="board-dialog" aria-labelledby="board-dialog-title" data-h="boards"></dialog>
     <footer class="foot">
       <span>KasGames v${VERSION} · commit <span class="mono">${e(__COMMIT__)}</span></span>
-      <span><a href="${e(REPO_URL)}" target="_blank" rel="noopener">Open source (MIT)</a> · from the <a href="https://kaspalinks.com" target="_blank" rel="noopener">Kaspa Links</a> family</span>
+      <span><a href="${e(REPO_URL)}" target="_blank" rel="noopener">Open source (MIT)</a> · from the <a href="https://kaspalinks.com" target="_blank" rel="noopener">Kaspa Links</a> family · <a href="./impressum/">Legal Notice</a></span>
     </footer>`;
 }
 
@@ -89,7 +90,7 @@ export function mountApp(root: HTMLElement, game: Game): void {
   let lastKind = '';
   /** Name at the last render: if it has changed, the rename succeeded and the form stays closed. */
   let renderedPlayer = game.playerName;
-  let roundView: RoundView | GalleryView | ReflexView | null = null;
+  let roundView: RoundView | GalleryView | BlockHuntView | ReflexView | null = null;
   let communityStats: CommunityStats | null = null;
   let sharingResult = false;
   let finale: Promise<void> | null = null;
@@ -102,7 +103,8 @@ export function mountApp(root: HTMLElement, game: Game): void {
       const result = isReflex ? game.lastReflex : game.view.kind === 'result' ? game.lastResult : null;
       if (result && result.leaderboardRank !== renderedRank) {
         const status = view.querySelector<HTMLElement>('[data-round-rank]');
-        const mode = isReflex ? 'reflex' : game.lastResult?.mode === 'gallery' ? 'gallery' : 'tug';
+        const last = game.lastResult?.mode;
+        const mode = isReflex ? 'reflex' : last === 'gallery' || last === 'blockhunt' ? last : 'tug';
         if (status) status.innerHTML = roundRankText(result.leaderboardRank, mode);
         renderedRank = result.leaderboardRank;
       }
@@ -160,7 +162,7 @@ export function mountApp(root: HTMLElement, game: Game): void {
         view.innerHTML = depositView(game);
         break;
       case 'ready':
-        view.innerHTML = readyView(game);
+        view.innerHTML = readyView(game, communityStats);
         void preloadScene(); // load the 3D scene while the player is still reading
         break;
       case 'reflex':
@@ -174,7 +176,9 @@ export function mountApp(root: HTMLElement, game: Game): void {
         // A gift round (ADR 0040) has no session wallet; the round and its lanes are enough
         if (game.round && game.lanes) {
           roundView =
-            game.roundMode === 'gallery'
+            game.roundMode === 'blockhunt'
+              ? new BlockHuntView(view, game.round, game.chain, game.blockHuntBest())
+              : game.roundMode === 'gallery'
               ? new GalleryView(view, game.round, game.chain, game.galleryBest(), game.lanes.usable(game.pullFee), Number(game.round.window.start % 2_147_483_647n))
               : new RoundView(view, game.round, game.chain, game.best.pulls, game.lanes.usable(game.pullFee), !game.best.own);
         }
@@ -266,14 +270,12 @@ export function mountApp(root: HTMLElement, game: Game): void {
       const stats = await fetchCommunityStats();
       if (!stats || JSON.stringify(stats) === JSON.stringify(communityStats)) return;
       communityStats = stats;
-      if (game.view.kind === 'home') {
-        lastKey = '';
-        schedule();
-      }
+      const section = view.querySelector('[data-community-stats]');
+      if (section) section.innerHTML = communityStatsView(stats);
     };
     void refreshCommunityStats();
     setInterval(() => {
-      if (game.view.kind === 'home' && document.visibilityState === 'visible') void refreshCommunityStats();
+      if (document.visibilityState === 'visible' && view.querySelector('[data-community-stats]')) void refreshCommunityStats();
     }, 60_000);
   }
   game.chain.on('daa', () => {
@@ -341,23 +343,27 @@ export function mountApp(root: HTMLElement, game: Game): void {
         // Gift round (ADR 0040): use the friend's nickname for the score.
         if (game.view.kind === 'gift' && !game.setGiftPlayerName(view.querySelector<HTMLInputElement>('#gift-name')?.value ?? '')) break;
         if (guide.open || !game.canPlayAnotherRound) break;
-        if (mode === 'reflex') {
-          guide.innerHTML = reflexGuide(IS_MAINNET && !game.demo);
-          guide.showModal();
-          break;
-        }
-        if (mode !== 'gallery' && mode !== 'sprint') break;
-        guide.innerHTML = roundGuide(mode, IS_MAINNET && !game.demo);
+        if (mode !== 'gallery' && mode !== 'sprint' && mode !== 'reflex' && mode !== 'blockhunt') break;
+        // ADR 0043: the intro in steps before the first round of a game, a short summary after that
+        guide.innerHTML = gameIntro(mode, loadIntroSeen(mode) ? -1 : 0, IS_MAINNET && !game.demo);
         guide.showModal();
+        break;
+      }
+      case 'intro': {
+        const game_ = target.dataset.game as IntroGame | undefined;
+        if (game_ !== 'gallery' && game_ !== 'sprint' && game_ !== 'reflex' && game_ !== 'blockhunt') break;
+        guide.innerHTML = gameIntro(game_, Number(target.dataset.step ?? 0), IS_MAINNET && !game.demo);
+        if (!guide.open) guide.showModal();
         break;
       }
       case 'round': {
         const mode = target.dataset.mode;
+        if (mode === 'gallery' || mode === 'sprint' || mode === 'blockhunt') saveIntroSeen(mode);
         if (guide.open) guide.close();
         if (!game.canPlayAnotherRound) break;
         // The browser's full screen only works directly from the click (ADR 0028)
         if (mode === 'gallery' && loadFullscreenPref()) void requestNativeFullscreen();
-        void game.startRound(mode === 'gallery' || mode === 'sprint' ? mode : undefined);
+        void game.startRound(mode === 'gallery' || mode === 'sprint' || mode === 'blockhunt' ? mode : undefined);
         break;
       }
       case 'end':
@@ -367,6 +373,7 @@ export function mountApp(root: HTMLElement, game: Game): void {
         game.clearNotice();
         break;
       case 'reflex-start':
+        saveIntroSeen('reflex');
         if (guide.open) guide.close();
         void game.startReflex();
         break;
@@ -440,7 +447,7 @@ function replayPullLog(view: HTMLElement): void {
 function downloadPullLog(game: Game): void {
   const r = game.lastResult;
   if (!r) return;
-  downloadCsv(pullLogCsv(buildPullLog(r)), `kasgames-${r.mode === 'gallery' ? 'shooting-gallery' : 'tug-of-war'}-${game.demo ? 'demo-' : ''}${r.window.start}.csv`);
+  downloadCsv(pullLogCsv(buildPullLog(r)), `kasgames-${r.mode === 'gallery' ? 'shooting-gallery' : r.mode === 'blockhunt' ? 'block-hunt' : 'tug-of-war'}-${game.demo ? 'demo-' : ''}${r.window.start}.csv`);
 }
 
 function downloadReflexLog(game: Game): void {

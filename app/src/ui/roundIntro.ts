@@ -3,6 +3,22 @@ import type { RoundMode } from '../game/game';
 import galleryImage from './images/gallery-guide.jpg?inline';
 import tugImage from './images/tug-guide.jpg?inline';
 
+/** Block Hunt (ADR 0042) has no screenshot yet: a drawing of blocks flying by stands in for it. */
+export const BLOCKHUNT_IMAGE =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320"><rect width="640" height="320" fill="#0b1215"/>` +
+      `<g fill="none" stroke="#49eacb" stroke-opacity=".12">${Array.from({ length: 9 }, (_, i) => `<path d="M${i * 80} 0V320"/>`).join('')}</g>` +
+      [
+        [520, 70, '#5b6b70', '7c2e'], [430, 150, '#5b6b70', 'a3f9'], [300, 95, '#49eacb', 'e41b'], [210, 200, '#5b6b70', '19d0'],
+        [110, 120, '#5b6b70', 'c87a'], [360, 230, '#5b6b70', '5f02'], [585, 205, '#5b6b70', 'b1e4'],
+      ]
+        .map(([x, y, c, h]) => `<g transform="translate(${x} ${y})"><rect x="-26" y="-26" width="52" height="52" rx="8" fill="${c}"/><text y="6" text-anchor="middle" font-family="ui-monospace,monospace" font-size="15" fill="#0b1215">${h}</text></g>`)
+        .join('') +
+      `<g transform="translate(250 60)"><rect x="-22" y="-22" width="44" height="44" rx="8" fill="#f2b632"/><text y="6" text-anchor="middle" font-family="ui-monospace,monospace" font-size="14" fill="#0b1215">00c4</text></g>` +
+      `<circle cx="210" cy="200" r="34" fill="none" stroke="#fff" stroke-width="3"/><path d="M210 158v18M210 224v18M168 200h18M234 200h18" stroke="#fff" stroke-width="3"/></svg>`,
+  );
+
 export const gameGuides = {
   gallery: {
     title: 'Shooting Gallery',
@@ -18,23 +34,14 @@ export const gameGuides = {
     controls: 'Tap Pull or press Space repeatedly. Beat your best or the starting score.',
     scoring: 'Watch the rope move as Kaspa includes your pulls in blocks.',
   },
+  blockhunt: {
+    title: 'Block Hunt',
+    image: BLOCKHUNT_IMAGE,
+    alt: 'Kaspa blocks fly across the field as squares with part of their hash; a golden one starts with 00.',
+    controls: 'Every Kaspa block flies by as a target, about ten per second. Tap or click them. A block 1 point, a golden block (hash starts with 00) 10, a block that carries one of your hits 3.',
+    scoring: 'Every tap is a transaction. Your points count when Kaspa includes the shot in a block. A block that took one of your hits then flies by as your own target.',
+  },
 } satisfies Record<RoundMode, { title: string; image: string; alt: string; controls: string; scoring: string }>;
-
-export function roundGuide(mode: RoundMode, publicScores = false): string {
-  const guide = gameGuides[mode];
-  return `
-    <h2 id="round-guide-title">${guide.title}</h2>
-    <img class="round-guide-image" src="${guide.image}" alt="${guide.alt}">
-    <ul class="round-guide-rules">
-      <li>${guide.controls}</li>
-      <li>${guide.scoring}</li>
-    </ul>
-    ${publicScores ? '<p class="note">Your nickname appears with your score on the public leaderboard.</p>' : ''}
-    <form method="dialog" class="row">
-      <button class="btn ghost" type="submit">Back</button>
-      <button class="btn primary" type="button" data-action="round" data-mode="${mode}">Start round</button>
-    </form>`;
-}
 
 export function countdownNumber(seconds: number): string {
   return String(Math.max(1, Math.ceil(seconds)));
@@ -61,18 +68,3 @@ export const reflexGuideText = {
   title: 'Reflex',
   text: 'Wait for green, then tap. Your reaction against Kaspa.',
 };
-
-export function reflexGuide(publicScores = false): string {
-  return `
-    <h2 id="round-guide-title">Reflex</h2>
-    <img class="round-guide-image" src="${REFLEX_IMAGE}" alt="A green pad that says TAP.">
-    <ul class="round-guide-rules">
-      <li>Ten tries. When the pad turns green, tap it or press Space as fast as you can. Too early or too late counts one second.</li>
-      <li>Every valid tap is a real Kaspa transaction. You see your reaction next to the time Kaspa needed to put that tap into a block.</li>
-    </ul>
-    ${publicScores ? '<p class="note">Your nickname appears with your average on the public leaderboard.</p>' : ''}
-    <form method="dialog" class="row">
-      <button class="btn ghost" type="submit">Back</button>
-      <button class="btn primary" type="button" data-action="reflex-start">Start round</button>
-    </form>`;
-}

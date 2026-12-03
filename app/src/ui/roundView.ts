@@ -375,8 +375,8 @@ export class RoundView {
       this.el.dataset.phase = 'running';
     } else {
       this.text('clock', '0');
-      this.text('clockLabel', 'time!');
-      this.text('phase', 'Time! Last pulls are arriving …');
+      this.text('clockLabel', "time's up");
+      this.text('phase', "Time's up! Your last pulls are landing in blocks …");
       this.el.dataset.phase = 'grace';
     }
   }

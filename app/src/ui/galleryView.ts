@@ -489,8 +489,8 @@ export class GalleryView {
       this.el.dataset.phase = 'running';
     } else {
       this.text('clock', '0');
-      this.text('clockLabel', 'time!');
-      this.text('phase', 'Time! The last shots are landing …');
+      this.text('clockLabel', "time's up");
+      this.text('phase', "Time's up! Your last shots are landing in blocks …");
       this.el.dataset.phase = 'grace';
     }
   }

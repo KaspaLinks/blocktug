@@ -6,7 +6,7 @@ import type { PullLog } from '../game/pullLog';
 import { formatMs, formatNumber, plural } from '../lib/format';
 
 export interface ShareInput {
-  mode: 'gallery' | 'sprint';
+  mode: 'gallery' | 'sprint' | 'blockhunt';
   score: number;
   transactions: number;
   medianMs: number | null;
@@ -24,8 +24,8 @@ const C = { bg: '#0b1215', surface: '#121c20', line: '#22323a', ink: '#e6eef0', 
 
 export function shareInputFor(game: Game, r: LastResult, log: PullLog): ShareInput {
   return {
-    mode: r.mode === 'gallery' ? 'gallery' : 'sprint',
-    score: r.mode === 'gallery' && r.gallery ? r.gallery.score.points : r.score.counted,
+    mode: r.mode,
+    score: r.mode === 'gallery' && r.gallery ? r.gallery.score.points : r.mode === 'blockhunt' && r.hunt ? r.hunt.score.points : r.score.counted,
     transactions: log.accepted,
     medianMs: log.medianMs,
     kind: game.demo ? 'demo' : IS_MAINNET ? 'real' : 'testnet',
@@ -41,7 +41,9 @@ function transactionCount(x: ShareInput): string {
 
 /** The text that goes with the image (and into the X post). */
 export function shareText(x: ShareInput): string {
-  const score = x.mode === 'gallery'
+  const score = x.mode === 'blockhunt'
+    ? `I scored ${formatNumber(x.score)} ${plural(x.score, 'point', 'points')} in KasGames Block Hunt, shooting Kaspa's own blocks.`
+    : x.mode === 'gallery'
     ? `I scored ${formatNumber(x.score)} ${plural(x.score, 'point', 'points')} in the KasGames Shooting Gallery.`
     : `I scored ${formatNumber(x.score)} ${plural(x.score, 'pull', 'pulls')} in KasGames Tug of War.`;
   const median = x.medianMs === null ? '' : ` · ${formatMs(x.medianMs)} median to a block`;
@@ -72,7 +74,7 @@ export function drawShareCard(x: ShareInput): HTMLCanvasElement {
   ctx.font = `700 24px ${FONT}`;
   ctx.fillStyle = C.mute;
   ctx.textAlign = 'right';
-  ctx.fillText(x.mode === 'gallery' ? 'SHOOTING GALLERY' : 'TUG OF WAR', W - 64, 92);
+  ctx.fillText(x.mode === 'gallery' ? 'SHOOTING GALLERY' : x.mode === 'blockhunt' ? 'BLOCK HUNT' : 'TUG OF WAR', W - 64, 92);
   ctx.textAlign = 'left';
 
   // Score
@@ -82,13 +84,13 @@ export function drawShareCard(x: ShareInput): HTMLCanvasElement {
     ctx.fillText(x.name, 64, 190);
   }
   ctx.font = `900 170px ${FONT}`;
-  ctx.fillStyle = x.mode === 'gallery' ? C.gold : C.accent;
+  ctx.fillStyle = x.mode === 'sprint' ? C.accent : C.gold;
   const score = formatNumber(x.score);
   ctx.fillText(score, 58, 350);
   const scoreWidth = ctx.measureText(score).width;
   ctx.font = `600 40px ${FONT}`;
   ctx.fillStyle = C.mute;
-  ctx.fillText(x.mode === 'gallery' ? plural(x.score, 'point', 'points') : plural(x.score, 'pull', 'pulls'), 58 + scoreWidth + 18, 350);
+  ctx.fillText(x.mode === 'sprint' ? plural(x.score, 'pull', 'pulls') : plural(x.score, 'point', 'points'), 58 + scoreWidth + 18, 350);
 
   ctx.font = `700 36px ${FONT}`;
   ctx.fillStyle = C.ink;
@@ -162,7 +164,7 @@ export async function shareResult(x: ShareInput): Promise<'shared' | 'downloaded
   const data = canvas.toDataURL('image/png');
   if (!data.startsWith(png)) throw new Error('Could not create the image');
   const bytes = Uint8Array.from(atob(data.slice(png.length)), (char) => char.charCodeAt(0));
-  const fileName = `kasgames-${x.mode === 'gallery' ? 'shooting-gallery' : 'tug-of-war'}-${x.score}.png`;
+  const fileName = `kasgames-${x.mode === 'gallery' ? 'shooting-gallery' : x.mode === 'blockhunt' ? 'block-hunt' : 'tug-of-war'}-${x.score}.png`;
   const file = new File([bytes], fileName, { type: 'image/png' });
   if (canShareImage(file)) {
     try {

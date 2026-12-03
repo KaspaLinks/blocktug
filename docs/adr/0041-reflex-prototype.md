@@ -5,7 +5,7 @@
 
 ## Context
 
-The maintainer asked for more game ideas; a reaction game came first because it is quick to explain, cheap to play and shows Kaspa's speed directly: the player's reaction time next to the time Kaspa needs to put that very tap into a block. Tug of War and the Shooting Gallery send up to 300 transactions per round; a reaction game needs about ten.
+A reaction game shows the player's reaction time alongside the time Kaspa takes to include that tap in a block. Reflex uses about ten transactions per round. Tug of War and the Shooting Gallery can send up to 300.
 
 ## Decision
 
@@ -16,7 +16,8 @@ The maintainer asked for more game ideas; a reaction game came first because it 
 - **Score:** the average over all ten tries including penalties; lower is better. The leaderboard in the browser stores the average and the best try (`REFLEX_BOARD`, score = −average).
 - **Public leaderboard (ADR 0007):** on Mainnet a Reflex round is ranked like the other games. Every tap carries the round commitment after its tag (`kasgames:rx:243:<commitment>`), and after the round the browser reports the nickname, nonce and transaction IDs to Kaspa Links. The backend reads the reaction from each accepted payload and computes the same average: the sum of the valid reactions plus 1,000 ms for each of the ten tries without an accepted tap, divided by ten. The Reflex ranking is sorted ascending. A Reflex round may span up to 150 s on the chain, since the pauses between tries make it longer than the 30-second games.
 - **Trackable like the other games:** the result lists every try with its transaction and an explorer link (kaspa.stream), links the session wallet, and offers the tries as a CSV file (`kasgames-reflex-<DAA>.csv`, columns like the pull log plus the reaction and the payload).
-- Reflex is in the game choice for everyone. The prototype switch `?reflex=1` is gone. It is not offered in gift rounds (ADR 0040).
+- Reflex is in the game choice for everyone. The prototype switch `?reflex=1` is gone.
+- **Gift links (ADR 0040)** offer Reflex as the third game since 2026-12-01. The taps are ordinary pulls from the gift lanes, and the rest goes back to the giver right after the round, like after the other games. Ten taps use far less than the gift's budget of one round.
 
 ## Consequences
 

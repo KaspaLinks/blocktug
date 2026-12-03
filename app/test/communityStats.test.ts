@@ -49,6 +49,28 @@ describe('Mainnet round reporting', () => {
     expect(fetch.mock.calls.map(([, request]) => JSON.parse(String(request?.body)).startDaa)).toEqual(['1000', '2000', '1000']);
   });
 
+  it('reports Block Hunt rounds with their points and the counted shots', async () => {
+    vi.useFakeTimers();
+    stubLocalStorage();
+    const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(async () => Response.json({ complete: true }));
+    vi.stubGlobal('fetch', fetch);
+    const base = result(3000n);
+    const hunt: LastResult = {
+      ...base,
+      mode: 'blockhunt',
+      hunt: { rank: 1, isNewBest: true, previousBest: null, top: [], entry: null, score: { points: 14, hits: 3, golden: 1, own: 1, shots: 1, counted: 1, failed: 0, accuracy: 1, blockTimeP50: 100 } },
+    };
+    const address = 'kaspa:example-session-wallet';
+    const ranking = newRoundRanking('blockhunt', 'Hunter');
+    const material = JSON.stringify(['KasGames leaderboard v1', 'blockhunt', 'Hunter', ranking.nonce]);
+    expect(ranking.commitment).toBe(createHash('sha256').update(material).digest('hex').slice(0, 32));
+    const rank = reportMainnetRound(hunt, address, ranking);
+    expect(rank).toMatchObject({ mode: 'blockhunt', name: 'Hunter', score: 14 });
+    await vi.advanceTimersByTimeAsync(1);
+    const body = JSON.parse(String(fetch.mock.calls[0]?.[1]?.body));
+    expect(body).toMatchObject({ mode: 'blockhunt', startDaa: '3000', ranking: { name: 'Hunter', nonce: ranking.nonce, counted: [0] } });
+  });
+
   it('uses the same ten-try average as the verified Reflex leaderboard', async () => {
     vi.useFakeTimers();
     stubLocalStorage();

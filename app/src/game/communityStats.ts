@@ -9,18 +9,18 @@ const STORAGE_KEY = 'kasgames-round-reports';
 const MAX_REPORT_AGE = 24 * 60 * 60 * 1000;
 
 interface RoundReport {
-  mode: 'tug' | 'gallery' | 'reflex';
+  mode: 'tug' | 'gallery' | 'reflex' | 'blockhunt';
   startDaa: string;
   transactions: { id: string; blockMs: number | null }[];
   ranking?: { name: string; nonce: string; counted: number[] };
 }
 
-/** The game a ranked round commits to: Tug of War, Shooting Gallery or Reflex (ADR 0041). */
+/** The game a ranked round commits to: Tug of War, Shooting Gallery, Reflex (ADR 0041) or Block Hunt (ADR 0042). */
 export type RankedGame = RoundMode | 'reflex';
 
 export function newRoundRanking(mode: RankedGame, name: string) {
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
-  const game = mode === 'gallery' ? 'gallery' : mode === 'reflex' ? 'reflex' : 'tug';
+  const game = mode === 'gallery' || mode === 'reflex' || mode === 'blockhunt' ? mode : 'tug';
   const material = JSON.stringify(['KasGames leaderboard v1', game, name, nonce]);
   // Only the commitment goes into the transaction. The nickname is published by the score report.
   return { name, nonce, commitment: kaspa.sha256FromBinary(toHex(material)).toLowerCase().slice(0, 32) };
@@ -162,7 +162,7 @@ export function reportMainnetRound(result: LastResult, address: string, ranking?
   }));
   if (!transactions.length) return;
   const report: RoundReport = {
-    mode: result.mode === 'gallery' ? 'gallery' : 'tug',
+    mode: result.mode === 'gallery' || result.mode === 'blockhunt' ? result.mode : 'tug',
     startDaa: result.window.start.toString(),
     transactions,
   };
@@ -170,7 +170,7 @@ export function reportMainnetRound(result: LastResult, address: string, ranking?
     const counted = entries.flatMap((entry, index) => entry.status === 'counted' || entry.status === 'grace' ? [index] : []);
     report.ranking = { name: ranking.name, nonce: ranking.nonce, counted };
   }
-  return queueReport(report, address, result.gallery?.score.points ?? result.score.counted, ranking);
+  return queueReport(report, address, result.hunt?.score.points ?? result.gallery?.score.points ?? result.score.counted, ranking);
 }
 
 function queueReport(report: RoundReport, address: string, score: number, ranking?: ReturnType<typeof newRoundRanking>): RoundRankRequest | undefined {

@@ -1,11 +1,14 @@
 import type { BoardOutcome } from '../game/game';
-import { GALLERY_BOARD, loadBoard, REFLEX_BOARD, TUG_BOARD, type BoardEntry, type GalleryEntry, type ReflexEntry, type TugEntry } from '../game/localBoard';
+import { BLOCKHUNT_BOARD, GALLERY_BOARD, loadBoard, REFLEX_BOARD, TUG_BOARD, type BlockHuntEntry, type BoardEntry, type GalleryEntry, type ReflexEntry, type TugEntry } from '../game/localBoard';
 import { count, escapeHtml as e, formatNumber, formatShortDate } from '../lib/format';
 
 export const tugScore = (entry: TugEntry): string => count(entry.pulls, 'pull', 'pulls');
 export const galleryScore = (entry: GalleryEntry): string => count(entry.points, 'point', 'points');
 export const galleryAccuracy = (entry: GalleryEntry): string =>
   `${formatNumber(entry.hits)} of ${formatNumber(entry.shots)} hit · ${formatNumber(entry.accuracy * 100)} %`;
+/** Block Hunt (ADR 0042): points, with hits and golden blocks below */
+export const blockHuntScore = (entry: BlockHuntEntry): string => count(entry.points, 'point', 'points');
+export const blockHuntHits = (entry: BlockHuntEntry): string => `${formatNumber(entry.hits)} hits · ${formatNumber(entry.golden)} golden`;
 /** Reflex (ADR 0041): average reaction, lower is better */
 export const reflexAverage = (entry: ReflexEntry): string => `${formatNumber(entry.avgMs)} ms`;
 export const reflexBestTry = (entry: ReflexEntry): string => `best try ${formatNumber(entry.bestMs)} ms`;
@@ -14,12 +17,12 @@ interface PublicScore extends BoardEntry {
   score: number;
 }
 
-export type BoardGame = 'gallery' | 'tug' | 'reflex';
-const BOARD_GAMES = ['gallery', 'tug', 'reflex'] as const;
-const gameLabels = { gallery: 'Shooting Gallery', tug: 'Tug of War', reflex: 'Reflex' } as const;
+export type BoardGame = 'gallery' | 'tug' | 'reflex' | 'blockhunt';
+const BOARD_GAMES = ['gallery', 'tug', 'reflex', 'blockhunt'] as const;
+const gameLabels = { gallery: 'Shooting Gallery', tug: 'Tug of War', reflex: 'Reflex', blockhunt: 'Block Hunt' } as const;
 
 export function boardGameOf(value: string | null | undefined): BoardGame {
-  return value === 'tug' || value === 'reflex' ? value : 'gallery';
+  return value === 'tug' || value === 'reflex' || value === 'blockhunt' ? value : 'gallery';
 }
 const REFRESH_MS = 5000;
 
@@ -34,9 +37,11 @@ export function leaderboardsView(network?: string): string {
   const gallery = loadBoard(GALLERY_BOARD, network);
   const tug = loadBoard(TUG_BOARD, network);
   const reflex = loadBoard(REFLEX_BOARD, network);
+  const hunt = loadBoard(BLOCKHUNT_BOARD, network);
   return board('Shooting Gallery', 'gallery-board-title', leaderboardList(gallery, galleryScore, galleryAccuracy)) +
     board('Tug of War', 'tug-board-title', leaderboardList(tug, tugScore)) +
-    board('Reflex', 'reflex-board-title', leaderboardList(reflex, reflexAverage, reflexBestTry));
+    board('Reflex', 'reflex-board-title', leaderboardList(reflex, reflexAverage, reflexBestTry)) +
+    board('Block Hunt', 'blockhunt-board-title', leaderboardList(hunt, blockHuntScore, blockHuntHits));
 }
 
 function parsePublicScores(value: unknown): PublicScore[] {
@@ -90,7 +95,7 @@ export async function renderPublicLeaderboards(
         !Number.isSafeInteger(data.firstRank) || data.firstRank < 1 || typeof data.hasMore !== 'boolean') throw new Error('Invalid leaderboard page');
       const scores = parsePublicScores(data.entries);
       const scoreText = (entry: PublicScore) =>
-        game === 'gallery' ? count(entry.score, 'point', 'points') : game === 'reflex' ? `${formatNumber(entry.score)} ms` : count(entry.score, 'pull', 'pulls');
+        game === 'gallery' || game === 'blockhunt' ? count(entry.score, 'point', 'points') : game === 'reflex' ? `${formatNumber(entry.score)} ms` : count(entry.score, 'pull', 'pulls');
       const ranks = scores.length ? `<p class="note">Ranks ${formatNumber(data.firstRank)}–${formatNumber(data.firstRank + scores.length - 1)} of ${formatNumber(data.total)}</p>` : '';
       const controls = page > 1 || data.hasMore ? `
         <nav class="board-pages" aria-label="Leaderboard pages">

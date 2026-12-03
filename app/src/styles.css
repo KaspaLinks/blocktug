@@ -140,6 +140,10 @@ body:has(:is(.ready,.home,.step,.result)) :is(.netbar,.sessionbar,.notice){max-w
 .round-guide-image{display:block;width:100%;height:auto;max-height:min(30dvh,220px);object-fit:contain;background:#101419;border-radius:10px}
 .round-guide-rules{margin:12px 0 0;padding-left:20px;color:var(--mute);font-size:14px}
 .round-guide-rules li + li{margin-top:5px}
+.intro-step{display:flex;align-items:center;gap:10px;margin:0 0 6px;font-size:13px;color:var(--mute)}
+.intro-dots{display:inline-flex;gap:5px}.intro-dots i{width:8px;height:8px;border-radius:50%;background:var(--line)}.intro-dots i.on{background:var(--accent,#49eacb)}
+.intro-text{margin:10px 0 0;color:var(--ink);font-size:15px;line-height:1.5}.intro-text + .intro-text{margin-top:6px;color:var(--mute)}
+.intro-nav{margin-top:16px}
 .round-guide .row{justify-content:flex-end}
 @media (max-width:560px){.modes{grid-template-columns:1fr;gap:12px}.mode-image{aspect-ratio:2.4/1}.ready-facts{gap:8px 14px}}
 /* Shooting Gallery */
@@ -162,6 +166,7 @@ body:has(:is(.ready,.home,.step,.result)) :is(.netbar,.sessionbar,.notice){max-w
 .board-games{margin-bottom:14px}
 .board-pages{justify-content:space-between;margin-top:14px}
 .public-board .leaderboard li{grid-template-columns:3em minmax(0,1fr) auto auto}
+.ready .community-stats{margin-top:14px}
 .community-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
 .community-metrics div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px}
 .community-metrics dt{font-size:13px;color:var(--mute)}
@@ -192,7 +197,7 @@ body:has(:is(.ready,.home,.step,.result)) :is(.netbar,.sessionbar,.notice){max-w
 .tx-highlights{margin:12px 0 8px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .tx-highlights div{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:2px;border:1px solid var(--line);border-radius:10px;padding:8px}
 .tx-highlights dt{font-size:12px;color:var(--mute);line-height:1.25}
-.tx-highlights dd{margin:0;font-size:18px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tx-highlights dd{margin:0;font-size:18px;font-weight:750;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .tx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(12px,1fr));gap:3px;margin:14px 0 8px}
 .tx{display:block;aspect-ratio:1;border-radius:3px;background:var(--accent)}
 .tx[data-s=grace]{background:color-mix(in srgb,var(--accent) 50%,var(--surface))}
@@ -225,8 +230,8 @@ a.tx{transition:transform .12s}a.tx:hover{transform:scale(1.7);position:relative
 .rotate-tip{display:none;font-size:13px;color:var(--mute);margin:6px 0 0;text-align:center}
 @media (pointer:coarse) and (orientation:portrait){.rotate-tip{display:block}}
 @media (orientation:landscape) and (max-height:560px){
-  body[data-round=gallery] .top,body[data-round=gallery] .netbar,body[data-round=gallery] .sessionbar,body[data-round=gallery] .notice,body[data-round=gallery] .foot{display:none}
-  body[data-round=gallery] main{max-width:none;padding:6px max(10px,env(safe-area-inset-right)) 6px max(10px,env(safe-area-inset-left))}
+  body:is([data-round=gallery],[data-round=blockhunt]) .top,body:is([data-round=gallery],[data-round=blockhunt]) .netbar,body:is([data-round=gallery],[data-round=blockhunt]) .sessionbar,body:is([data-round=gallery],[data-round=blockhunt]) .notice,body:is([data-round=gallery],[data-round=blockhunt]) .foot{display:none}
+  body:is([data-round=gallery],[data-round=blockhunt]) main{max-width:none;padding:6px max(10px,env(safe-area-inset-right)) 6px max(10px,env(safe-area-inset-left))}
   .round.gallery{display:grid;grid-template-columns:auto minmax(130px,1fr);grid-template-areas:"stage score" "stage phase" "stage stats";grid-template-rows:auto auto 1fr;column-gap:14px;align-items:start}
   .round.gallery .g-stage{grid-area:stage;margin:0}
   .round.gallery .g-canvas{width:min(calc((100dvh - 12px) * 1.5),calc(100vw - 170px));height:auto}
@@ -272,7 +277,7 @@ body[data-fullscreen] .top,body[data-fullscreen] .netbar,body[data-fullscreen] .
 /* Laptop and desktop: rounds and results use the width of the screen */
 @media (min-width:1000px) and (min-height:600px){
   body:has(.round){--lobby-width:1160px}
-  body[data-round=gallery]{--lobby-width:1640px}
+  body:is([data-round=gallery],[data-round=blockhunt]){--lobby-width:1640px}
   body:has(.round) :is(main,.foot){max-width:var(--lobby-width)}
   body:has(.round) :is(.netbar,.sessionbar,.notice){max-width:calc(var(--lobby-width) - 32px)}
   /* Tug of War: bigger scene, Pull and the numbers side by side */

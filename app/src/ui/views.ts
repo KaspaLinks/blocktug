@@ -14,6 +14,7 @@ import {
   REFUND_MIN_SOMPI,
   REPO_URL,
   SPRINT_PULL_PAYLOAD,
+  blockHuntPayload,
   reflexPayload,
   shotPayload,
 } from '../config';
@@ -32,8 +33,8 @@ import {
 } from '../lib/format';
 import { paymentUri } from '../lib/kaspaUri';
 import type { CommunityStats, RoundRankState } from '../game/communityStats';
-import type { Game, GalleryOutcome, LastResult } from '../game/game';
-import type { ReflexEntry } from '../game/localBoard';
+import type { BlockHuntOutcome, Game, GalleryOutcome, LastResult, RoundMode } from '../game/game';
+import type { BlockHuntEntry, ReflexEntry } from '../game/localBoard';
 import { NAME_MAX } from '../game/playerName';
 import { PULL_STATUS_LABEL, buildPullLog, type PullLog, type PullLogEntry } from '../game/pullLog';
 import type { PullStatus } from '../game/scoring';
@@ -86,7 +87,7 @@ export function homeView(game: Game, stats: CommunityStats | null = null): strin
     <section class="hero home-hero">
       <div class="home-intro">
       <h1 class="title">Kas<span>Games</span></h1>
-      <p class="lead">Play Tug of War or Shooting Gallery. See your moves become Kaspa transactions and watch them land in blocks.</p>
+      <p class="lead">Play Tug of War, Shooting Gallery, Reflex or Block Hunt. See your moves become Kaspa transactions and watch them land in blocks.</p>
       <div class="cta home-actions">
         <button class="btn primary big" type="button" data-action="start">Play</button>
         ${game.giftsEnabled ? '<button class="btn big" type="button" data-action="gift-start">Gift a round</button>' : ''}
@@ -101,7 +102,7 @@ export function homeView(game: Game, stats: CommunityStats | null = null): strin
       </div>
     </section>
     ${last ? `<section class="card slim home-payout"><p>Last payout <b>${e(kas(BigInt(last.amount)))}</b> · ${e(formatDateTime(last.at))} · <span class="mono">${e(shortAddress(last.to))}</span>${last.txIds[0] && !game.demo ? ` · <a href="${e(EXPLORER.tx(last.txIds[0]))}" target="_blank" rel="noopener">View in explorer</a>` : ''}</p></section>` : ''}
-    ${stats ? communityStatsView(stats) : ''}
+    ${communityStatsSlot(stats)}
     <div class="home-details">
     <section class="card">
       <h2>How a session works</h2>
@@ -137,7 +138,11 @@ export function homeView(game: Game, stats: CommunityStats | null = null): strin
     </div>`;
 }
 
-function communityStatsView(stats: CommunityStats): string {
+function communityStatsSlot(stats: CommunityStats | null): string {
+  return `<div data-community-stats>${stats ? communityStatsView(stats) : ''}</div>`;
+}
+
+export function communityStatsView(stats: CommunityStats): string {
   const metrics = [
     { label: 'Reported rounds', value: formatNumber(stats.rounds) },
     { label: 'Verified transactions', value: formatNumber(stats.transactions) },
@@ -234,7 +239,7 @@ export function returnAddressView(game: Game): string {
         <h3 id="next-steps-title">What happens next</h3>
         ${game.giftDraft ? giftSteps() : `<ol class="steps">
           <li><b>Deposit exactly ${e(kas(DEPOSIT_SOMPI, 0))}</b> to a session wallet that lives only in this browser.</li>
-          <li><b>Choose a game</b> and play as many rounds as you like. Every pull and every shot is a real transaction.</li>
+          <li><b>Choose a game</b> and play as many rounds as you like. Every pull, shot and tap is a real transaction.</li>
           <li><b>End the session</b> whenever you want. Everything that is left goes back to your return address.</li>
         </ol>`}
       </aside>
@@ -323,7 +328,7 @@ function playerBar(game: Game): string {
       </details>`;
 }
 
-export function readyView(game: Game): string {
+export function readyView(game: Game, stats: CommunityStats | null = null): string {
   const pulls = game.lanes ? game.lanes.remainingPulls(game.pullFee) : 0;
   const rounds = Math.floor(pulls / MAX_PULLS_PER_ROUND);
   return `
@@ -349,6 +354,7 @@ export function readyView(game: Game): string {
         </div>
       </div>
       ${openGiftsCard(game)}
+      ${communityStatsSlot(stats)}
     </section>`;
 }
 
@@ -377,8 +383,20 @@ function modePicker(game: Game): string {
     { mode: 'gallery', text: 'Tap moving targets and aim for the center.', best: gallery !== null ? `Your best: ${count(gallery, 'point', 'points')}` : 'No personal best yet' },
     { mode: 'sprint', text: 'Pull as fast as you can to beat your best.', best: `${game.best.own ? 'Your best' : 'Starting value'}: ${count(game.best.pulls, 'pull', 'pulls')}` },
   ] as const;
+  const huntBest = game.blockHuntBest();
+  const huntCard = game.blockHuntEnabled
+    ? `
+    <button class="mode-card" type="button" data-action="round-guide" data-mode="blockhunt" ${off}>
+      <img class="mode-image" src="${gameGuides.blockhunt.image}" alt="">
+      <span class="mode-body">
+        <span class="mode-name">${gameGuides.blockhunt.title} <small class="mode-new">new</small></span>
+        <span class="mode-text">Kaspa's own blocks fly by as targets. Shoot them.</span>
+        <span class="mode-meta"><span class="mode-best">${huntBest === null ? 'No personal best yet' : `Your best: ${e(count(huntBest, 'point', 'points'))}`}</span><span class="mode-arrow" aria-hidden="true">→</span></span>
+      </span>
+    </button>`
+    : '';
   const reflexBest = game.reflexBest();
-  const reflexCard = game.reflexEnabled && !game.giftPlay
+  const reflexCard = game.reflexEnabled
     ? `
     <button class="mode-card" type="button" data-action="round-guide" data-mode="reflex" ${off}>
       <img class="mode-image" src="${REFLEX_IMAGE}" alt="">
@@ -389,7 +407,8 @@ function modePicker(game: Game): string {
       </span>
     </button>`
     : '';
-  return `<div class="modes${reflexCard ? ' three' : ''}">${modes.map(({ mode, text, best }) => `
+  const cards = 2 + (reflexCard ? 1 : 0) + (huntCard ? 1 : 0);
+  return `<div class="modes${cards === 3 ? ' three' : cards === 4 ? ' four' : ''}">${modes.map(({ mode, text, best }) => `
     <button class="mode-card" type="button" data-action="round-guide" data-mode="${mode}" ${off}>
       <img class="mode-image" src="${gameGuides[mode].image}" alt="">
       <span class="mode-body">
@@ -397,10 +416,10 @@ function modePicker(game: Game): string {
         <span class="mode-text">${e(text)}</span>
         <span class="mode-meta"><span class="mode-best">${e(best)}</span><span class="mode-arrow" aria-hidden="true">→</span></span>
       </span>
-    </button>`).join('')}${reflexCard}</div>`;
+    </button>`).join('')}${reflexCard}${huntCard}</div>`;
 }
 
-function roundButtons(game: Game, again: 'sprint' | 'gallery'): string {
+function roundButtons(game: Game, again: RoundMode): string {
   if (game.giftPlay) return giftAfterRound(game);
   const off = game.canPlayAnotherRound ? '' : 'disabled';
   const other = again === 'gallery' ? 'sprint' : 'gallery';
@@ -418,6 +437,7 @@ export function resultView(game: Game): string {
   const r = game.lastResult;
   if (!r) return readyView(game);
   if (r.mode === 'gallery' && r.gallery) return galleryResultView(game, r, r.gallery);
+  if (r.mode === 'blockhunt' && r.hunt) return blockHuntResultView(game, r, r.hunt);
   const s = r.score;
   const prev = r.previousBest;
   let verdict: string;
@@ -481,6 +501,45 @@ function galleryResultView(game: Game, r: LastResult, g: GalleryOutcome): string
     </section>`;
 }
 
+/** Block Hunt result (ADR 0042): points, hits on golden and own blocks, and how many blocks flew by. */
+function blockHuntResultView(game: Game, r: LastResult, h: BlockHuntOutcome): string {
+  const s = h.score;
+  const n = formatNumber;
+  const pts = (v: number) => count(v, 'point', 'points');
+  let verdict: string;
+  if (r.interrupted) verdict = 'The connection dropped during the round. It does not count for the leaderboard.';
+  else if (h.isNewBest && h.previousBest !== null) verdict = `New personal best! ${pts(s.points - h.previousBest)} more than before.`;
+  else if (h.isNewBest) verdict = 'Your first personal best in Block Hunt.';
+  else if (s.points <= 0) verdict = h.previousBest !== null ? `No points this round. Your best: ${pts(h.previousBest)}.` : 'No points this round.';
+  else verdict = `Your best: ${pts(h.previousBest ?? 0)}.`;
+  const blocks = r.blocksSeen ?? 0;
+  const log = buildPullLog(r);
+  const pulls = game.lanes ? game.lanes.remainingPulls(game.pullFee) : 0;
+  return `
+    <section class="card result">
+      <div class="result-main">
+      <p class="eyebrow">Block Hunt result</p>
+      ${roundScoreline(game, s.points, plural(s.points, 'point', 'points'), log)}
+      ${roundRankView(r.leaderboardRank, 'blockhunt')}
+      <p class="verdict ${h.isNewBest ? 'win' : ''}">${e(verdict)}</p>
+      <dl class="tx-highlights">
+        <div><dt>Blocks that flew by</dt><dd>${n(blocks)}</dd></div>
+        <div><dt>Hits / shots</dt><dd>${n(s.hits)} / ${n(s.counted)}</dd></div>
+        <div><dt>Golden · your own</dt><dd>${n(s.golden)} · ${n(s.own)}</dd></div>
+      </dl>
+      ${shareRow(game, r, log)}
+      <p class="note">${blocks > 0 ? `Kaspa made ${n(blocks)} blocks while you played, and every one was a target. On Bitcoin, with a block about every ten minutes, you would most likely have seen none.` : 'No block arrived during the round.'}${s.blockTimeP50 !== null ? ` Your shots were in a block after ${e(formatMs(s.blockTimeP50))} (median).` : ''}</p>
+      </div>
+      <div class="result-log">${roundTransactions(game, r, log)}</div>
+      <div class="result-more">
+      ${playerBar(game)}
+      ${IS_MAINNET && !game.demo ? '<button class="btn" type="button" data-action="show-leaderboards">Leaderboards</button>' : resultLeaderboard(h, (x: BlockHuntEntry) => pts(x.points), (x: BlockHuntEntry) => `${n(x.hits)} hits · ${n(x.golden)} golden`)}
+      ${game.giftPlay ? '' : `<p class="note">${game.settling ? 'Getting the lanes ready for the next round …' : `Balance: ${e(kas(game.balance))}, enough for about ${e(count(pulls, 'shot', 'shots'))}.`}</p>`}
+      ${roundButtons(game, 'blockhunt')}
+      </div>
+    </section>`;
+}
+
 function roundRankView(rank: RoundRankState | undefined, mode: BoardGame): string {
   if (!rank) return '';
   return `<div class="round-rank" data-round-rank role="status">${roundRankText(rank, mode)}</div>`;
@@ -491,7 +550,7 @@ export function roundRankText(rank: RoundRankState | undefined, mode: BoardGame)
   if (rank === 'unavailable') return '<span>Rank unavailable. Check the leaderboard shortly.</span>';
   if (!rank) return '';
   const score = mode === 'reflex' ? `${formatNumber(rank.score)} ms` :
-    mode === 'gallery' ? count(rank.score, 'point', 'points') : count(rank.score, 'pull', 'pulls');
+    mode === 'gallery' || mode === 'blockhunt' ? count(rank.score, 'point', 'points') : count(rank.score, 'pull', 'pulls');
   return `<strong>Global rank #${formatNumber(rank.rank)}</strong>
     <span>${rank.verified ? '' : 'Provisional · '}${mode === 'reflex' ? 'Best average' : 'Best score'} ${e(score)}</span>`;
 }
@@ -549,7 +608,7 @@ function roundHighlights(log: PullLog): string {
 function roundTransactions(game: Game, r: LastResult, log: PullLog): string {
   if (!log.transactions.length) return '<p class="note">No transactions were sent this round.</p>';
   const demo = game.demo;
-  const shots = r.mode === 'gallery';
+  const shots = r.mode !== 'sprint';
   const one = shots ? 'Shot' : 'Pull';
   const linked = (x: PullLogEntry) => !demo && x.submitted;
   const dots = log.transactions
@@ -618,6 +677,8 @@ function roundTransactions(game: Game, r: LastResult, log: PullLog): string {
       <p class="note">${
         demo
           ? 'This round used the simulated chain. On Mainnet, accepted transactions link to the explorer.'
+          : r.mode === 'blockhunt'
+            ? `Every shot carries the start of the target's block hash in the payload, e.g. <span class="mono">${e(blockHuntPayload('a3f9'))}</span> (hex in the explorer: <span class="mono">${e(toHex(blockHuntPayload('a3f9')))}</span>), a hit on a block with your own hit <span class="mono">${e(blockHuntPayload('2ca8', true))}</span>, a miss <span class="mono">${e(blockHuntPayload(null))}</span>${IS_MAINNET ? ', each followed by the round commitment for the public leaderboard' : ''}. The session wallet lists every transaction of this session.`
           : shots
             ? `Every shot carries its points in the payload, e.g. <span class="mono">${e(shotPayload(24))}</span> (hex in the explorer: <span class="mono">${e(toHex(shotPayload(24)))}</span>). The session wallet lists every transaction of this session.`
             : `Every pull carries the tag <span class="mono">${e(SPRINT_PULL_PAYLOAD)}</span> in its payload (hex in the explorer: <span class="mono">${e(toHex(SPRINT_PULL_PAYLOAD))}</span>). The session wallet lists every pull of every round in this session.`
@@ -716,7 +777,7 @@ export function giftView(game: Game): string {
       break;
     case 'ready':
       body = `
-        <p class="lead">Every pull and every shot is a real Kaspa transaction, paid by the gift. After one round, everything left goes back to ${e(from)}.</p>
+        <p class="lead">Every pull, shot and tap is a real Kaspa transaction, paid by the gift. After one round, everything left goes back to ${e(from)}.</p>
         <label for="gift-name">Your name for the leaderboard (optional)</label>
         <input id="gift-name" maxlength="${NAME_MAX}" autocomplete="nickname" spellcheck="false" placeholder="e.g. Satoshi" value="${e(game.playerName === 'Guest' ? '' : game.playerName)}" ${game.nameError ? 'aria-invalid="true"' : ''}>
         ${game.nameError ? `<p class="field-error" role="alert">${e(game.nameError)}</p>` : ''}
@@ -797,7 +858,7 @@ export function reflexResultView(game: Game): string {
   const example = reflexPayload(valid[0]?.reactionMs ?? 243);
   const payloadNote = game.demo
     ? 'This round used the simulated chain. On Mainnet, accepted transactions link to the explorer.'
-    : `Every tap carries its reaction in the payload, e.g. <span class="mono">${e(example)}</span> (hex in the explorer: <span class="mono">${e(toHex(example))}</span>)${IS_MAINNET ? ', followed by the round commitment for the public leaderboard' : ''}. The session wallet lists every transaction of this session.`;
+    : `Every tap carries its reaction in the payload, e.g. <span class="mono">${e(example)}</span> (hex in the explorer: <span class="mono">${e(toHex(example))}</span>)${IS_MAINNET ? ', followed by the round commitment for the public leaderboard' : ''}. ${game.giftPlay ? 'The gift lanes list every transaction of this gift.' : 'The session wallet lists every transaction of this session.'}`;
   return `
     <section class="card result">
       <div class="result-main">
@@ -829,7 +890,9 @@ export function reflexResultView(game: Game): string {
         </div>
         <div class="row">
           <button class="btn ghost" type="button" data-action="reflex-csv">Download as CSV</button>
-          ${game.wallet && !game.demo ? `<a class="btn ghost" href="${e(EXPLORER.address(game.wallet.address))}" target="_blank" rel="noopener">Session wallet in explorer</a>` : ''}
+          ${game.demo ? '' : game.giftPlay
+            ? `<a class="btn ghost" href="${e(EXPLORER.address(game.giftPlay.wallet.address))}" target="_blank" rel="noopener">Gift lanes in explorer</a>`
+            : game.wallet ? `<a class="btn ghost" href="${e(EXPLORER.address(game.wallet.address))}" target="_blank" rel="noopener">Session wallet in explorer</a>` : ''}
         </div>
         <p class="note">${payloadNote}</p>
       </div>
@@ -837,11 +900,12 @@ export function reflexResultView(game: Game): string {
       ${playerBar(game)}
       ${mainnet ? '<button class="btn" type="button" data-action="show-leaderboards">Leaderboards</button>' :
         b.top.length ? resultLeaderboard(b, (x: ReflexEntry) => `${n(x.avgMs)} ms`, (x: ReflexEntry) => `best ${n(x.bestMs)} ms`) : ''}
+      ${game.giftPlay ? giftAfterRound(game) : `
       <div class="row">
         <button class="btn primary big" type="button" data-action="reflex-start" ${game.canPlayAnotherRound ? '' : 'disabled'}>Play again</button>
         <button class="btn" type="button" data-action="overview">Choose game</button>
         <button class="btn ghost" type="button" data-action="end" ${game.settling ? 'disabled' : ''}>End and pay out</button>
-      </div>
+      </div>`}
       </div>
     </section>`;
 }

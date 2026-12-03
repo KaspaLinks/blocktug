@@ -54,6 +54,24 @@ export const GALLERY_BOARD: BoardSpec<GalleryEntry> = {
   score: (e) => e.points,
 };
 
+/** Block Hunt (ADR 0042): points of a round */
+export interface BlockHuntEntry extends BoardEntry {
+  points: number;
+  hits: number;
+  golden: number;
+}
+
+export const BLOCKHUNT_BOARD: BoardSpec<BlockHuntEntry> = {
+  key: (network) => `blocktug-blockhunt-top-${network}`,
+  parse(value) {
+    const o = record(value);
+    return o && finite(o.points) && finite(o.hits) && finite(o.golden) && finite(o.at)
+      ? { name: nameOf(o.name), points: o.points, hits: o.hits, golden: o.golden, at: o.at }
+      : null;
+  },
+  score: (e) => e.points,
+};
+
 /** Reflex (ADR 0041): average reaction over ten tries, false starts and misses count 1,000 ms */
 export interface ReflexEntry extends BoardEntry {
   avgMs: number;

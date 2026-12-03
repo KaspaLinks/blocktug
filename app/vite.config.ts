@@ -99,6 +99,7 @@ export default defineConfig(({ mode }) => {
         input: {
           main: fileURLToPath(new URL('./index.html', import.meta.url)),
           boards: fileURLToPath(new URL('./leaderboards/index.html', import.meta.url)),
+          legal: fileURLToPath(new URL('./impressum/index.html', import.meta.url)),
         },
         output: { keepNames: true },
       },

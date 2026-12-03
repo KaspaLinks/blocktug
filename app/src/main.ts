@@ -26,17 +26,6 @@ function takeGiftFragment(): string | null {
   return fragment;
 }
 
-/** Preview switch: `?gifts=1` turns a feature on in this browser, `=0` off. */
-function switchOn(params: URLSearchParams, name: string): boolean {
-  const key = `kasgames-${name}`;
-  try {
-    if (params.get(name) === '1') localStorage.setItem(key, '1');
-    if (params.get(name) === '0') localStorage.removeItem(key);
-    return localStorage.getItem(key) === '1';
-  } catch {
-    return params.get(name) === '1';
-  }
-}
 
 async function start(root: HTMLElement): Promise<void> {
   let game: Game;
@@ -51,7 +40,6 @@ async function start(root: HTMLElement): Promise<void> {
   } else {
     game = new Game();
   }
-  game.giftsEnabled = switchOn(params, 'gifts');
   const giftFragment = takeGiftFragment();
   mountApp(root, game);
   // A finished gift is not reopened on the next reload
