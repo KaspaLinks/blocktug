@@ -328,7 +328,7 @@ body[data-fullscreen] .top,body[data-fullscreen] .netbar,body[data-fullscreen] .
 .lanes-tx{fill:var(--accent)}
 @media (max-width:760px){.home-lanes{grid-template-columns:1fr}.lanes-label{font-size:19px}.lanes-coin-label{font-size:17px}}
 .lanes-hit{fill:var(--accent)}
-.share-row{margin-top:10px}
+.result-actions{margin-top:10px}
 .home-risk{max-width:520px;margin:10px 0 0}
 /* Gifts (ADR 0040) */
 body:has(.gift-open){--lobby-width:1160px}

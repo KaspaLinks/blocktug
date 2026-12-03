@@ -455,7 +455,7 @@ export function resultView(game: Game): string {
       ${roundRankView(r.leaderboardRank, 'tug')}
       <p class="verdict ${r.isNewBest ? 'win' : ''}">${e(verdict)}</p>
       ${roundHighlights(log)}
-      ${shareRow(game, r, log)}
+      ${resultActions(game, r, log)}
       </div>
       <div class="result-log">${roundTransactions(game, r, log)}</div>
       <div class="result-more">
@@ -489,7 +489,7 @@ function galleryResultView(game: Game, r: LastResult, g: GalleryOutcome): string
       ${roundRankView(r.leaderboardRank, 'gallery')}
       <p class="verdict ${g.isNewBest ? 'win' : ''}">${e(verdict)}</p>
       ${roundHighlights(log)}
-      ${shareRow(game, r, log)}
+      ${resultActions(game, r, log)}
       </div>
       <div class="result-log">${roundTransactions(game, r, log)}</div>
       <div class="result-more">
@@ -527,7 +527,7 @@ function blockHuntResultView(game: Game, r: LastResult, h: BlockHuntOutcome): st
         <div><dt>Hits / shots</dt><dd>${n(s.hits)} / ${n(s.counted)}</dd></div>
         <div><dt>Golden · your own</dt><dd>${n(s.golden)} · ${n(s.own)}</dd></div>
       </dl>
-      ${shareRow(game, r, log)}
+      ${resultActions(game, r, log)}
       <p class="note">${blocks > 0 ? `Kaspa made ${n(blocks)} blocks while you played, and every one was a target. On Bitcoin, with a block about every ten minutes, you would most likely have seen none.` : 'No block arrived during the round.'}${s.blockTimeP50 !== null ? ` Your shots were in a block after ${e(formatMs(s.blockTimeP50))} (median).` : ''}</p>
       </div>
       <div class="result-log">${roundTransactions(game, r, log)}</div>
@@ -581,14 +581,16 @@ function roundPoints(entry: PullLogEntry): number | null {
   return entry.error === null && (entry.status === 'counted' || entry.status === 'grace') ? entry.points : null;
 }
 
-/** Share the result as an image plus text (ADR 0039). */
-function shareRow(game: Game, r: LastResult, log: PullLog): string {
-  if (!log.accepted) return '';
-  const input = shareInputFor(game, r, log);
+function resultActions(game: Game, r: LastResult, log: PullLog): string {
+  const input = log.accepted ? shareInputFor(game, r, log) : null;
+  const download = r.mode === 'blockhunt' && log.transactions.length > 0;
+  if (!input && !download) return '';
   return `
-    <div class="row share-row">
+    <div class="row result-actions">
+      ${input ? `
       <button class="btn" type="button" data-action="share-result">${canShareImage() ? 'Share result' : 'Download result image'}</button>
-      <a class="btn ghost" href="${e(xPostUrl(input))}" target="_blank" rel="noopener">Post on X</a>
+      <a class="btn ghost" href="${e(xPostUrl(input))}" target="_blank" rel="noopener">Post on X</a>` : ''}
+      ${download ? '<button class="btn ghost" type="button" data-action="pull-log-csv">Download transactions (CSV)</button>' : ''}
     </div>`;
 }
 
@@ -638,6 +640,11 @@ function roundTransactions(game: Game, r: LastResult, log: PullLog): string {
   const late = log.transactions.filter((x) => x.status === 'late').length;
   const grace = log.transactions.filter((x) => x.status === 'grace').length;
   const gallery = r.gallery?.score;
+  const actions = [
+    r.mode !== 'blockhunt' ? '<button class="btn ghost" type="button" data-action="pull-log-csv">Download as CSV</button>' : '',
+    game.wallet && !demo ? `<a class="btn ghost" href="${e(EXPLORER.address(game.wallet.address))}" target="_blank" rel="noopener">Session wallet in explorer</a>` : '',
+    game.giftPlay && !demo ? `<a class="btn ghost" href="${e(EXPLORER.address(game.giftPlay.wallet.address))}" target="_blank" rel="noopener">Gift lanes in explorer</a>` : '',
+  ].join('');
   return `
     <details class="txlist">
       <summary>View transactions and stats</summary>
@@ -669,11 +676,7 @@ function roundTransactions(game: Game, r: LastResult, log: PullLog): string {
             <tbody>${rows}</tbody>
           </table>
       </div>
-      <div class="row">
-        <button class="btn ghost" type="button" data-action="pull-log-csv">Download as CSV</button>
-        ${game.wallet && !demo ? `<a class="btn ghost" href="${e(EXPLORER.address(game.wallet.address))}" target="_blank" rel="noopener">Session wallet in explorer</a>` : ''}
-        ${game.giftPlay && !demo ? `<a class="btn ghost" href="${e(EXPLORER.address(game.giftPlay.wallet.address))}" target="_blank" rel="noopener">Gift lanes in explorer</a>` : ''}
-      </div>
+      ${actions ? `<div class="row">${actions}</div>` : ''}
       <p class="note">${
         demo
           ? 'This round used the simulated chain. On Mainnet, accepted transactions link to the explorer.'
