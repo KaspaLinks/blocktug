@@ -82,6 +82,12 @@ function bestLine(game: Game): string {
 
 export function homeView(game: Game, stats: CommunityStats | null = null): string {
   const last = game.lastPayout;
+  const previews = [
+    gameGuides.gallery,
+    gameGuides.sprint,
+    { image: REFLEX_IMAGE, title: reflexGuideText.title },
+    gameGuides.blockhunt,
+  ];
   return `
     <div class="home">
     <section class="hero home-hero">
@@ -98,7 +104,7 @@ export function homeView(game: Game, stats: CommunityStats | null = null): strin
       ${import.meta.env.DEV && !game.demo ? '<p class="note"><a href="?demo">Demo session without network</a> (dev server only)</p>' : ''}
       </div>
       <div class="home-games">
-        ${Object.values(gameGuides).map((guide) => `<figure><img src="${guide.image}" alt=""><figcaption>${guide.title}</figcaption></figure>`).join('')}
+        ${previews.map(({ image, title }) => `<figure><img src="${image}" alt=""><figcaption>${e(title)}</figcaption></figure>`).join('')}
       </div>
     </section>
     ${last ? `<section class="card slim home-payout"><p>Last payout <b>${e(kas(BigInt(last.amount)))}</b> · ${e(formatDateTime(last.at))} · <span class="mono">${e(shortAddress(last.to))}</span>${last.txIds[0] && !game.demo ? ` · <a href="${e(EXPLORER.tx(last.txIds[0]))}" target="_blank" rel="noopener">View in explorer</a>` : ''}</p></section>` : ''}

@@ -27,6 +27,12 @@ describe('leaderboards page', () => {
     expect(markup).not.toContain('tug-board-title');
   });
 
+  it('shows a preview of all four games when visitors open the shared home page', () => {
+    const markup = homeView(new Game({ storageNetwork }));
+    const previews = [...markup.matchAll(/<figcaption>([^<]+)<\/figcaption>/g)].map((match) => match[1]);
+    expect(previews).toEqual(['Shooting Gallery', 'Tug of War', 'Reflex', 'Block Hunt']);
+  });
+
   it('shows an empty state for every game before playing', () => {
     const markup = leaderboardsView(storageNetwork);
     expect(markup).toContain('id="gallery-board-title">Shooting Gallery</h2>');
